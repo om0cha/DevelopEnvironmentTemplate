@@ -1,0 +1,175 @@
+"""エージェント層の補助スクリプト（hooks・スキル同期・スキル評価）の純粋な部分のテスト。"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+
+
+def load(name: str) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+hooks = load("agent_hooks")
+sync = load("agents_sync")
+evals = load("skills_eval")
+
+
+# ---- guard-secrets ----
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        ".env",
+        "cat .env",
+        "/repo/.env",
+        "grep KEY ./.env.local",
+        "vim mise.local.toml",
+        'sh -c "cat .env"',
+    ],
+)
+def test_secret_files_are_detected(text: str) -> None:
+    assert hooks.mentions_secret_file(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "cat .env.example",
+        "mise.local.toml.example",
+        "ls",
+        "src/app/envelope.py",
+        "docs/.environment.md",
+    ],
+)
+def test_examples_and_lookalikes_are_allowed(text: str) -> None:
+    assert not hooks.mentions_secret_file(text)
+
+
+def test_guard_denies_read_of_env() -> None:
+    decision = hooks.guard_decision({"tool_name": "Read", "tool_input": {"file_path": "/r/.env"}})
+    assert decision is not None
+    assert decision["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert (
+        hooks.guard_decision({"tool_name": "Read", "tool_input": {"file_path": "/r/README.md"}})
+        is None
+    )
+
+
+# ---- log-skill / usage-report ----
+
+
+def test_skill_name_from_tool_call_and_slash_command() -> None:
+    assert hooks.skill_name({"tool_input": {"skill": "spec"}}) == "spec"
+    assert hooks.skill_name({"command_name": "/retro now"}) == "retro"
+    assert hooks.skill_name({"tool_input": {}}) is None
+
+
+def test_usage_counts_only_recent_records(tmp_path: Path) -> None:
+    now = datetime(2026, 12, 17, tzinfo=UTC)
+    log = tmp_path / "usage.jsonl"
+    rows = [
+        {"ts": now.isoformat(), "skill": "spec"},
+        {"ts": (now - timedelta(days=200)).isoformat(), "skill": "spec"},
+        {"ts": now.isoformat(), "skill": "tdd"},
+    ]
+    log.write_text("\n".join(json.dumps(r) for r in rows) + "\nnot json\n", encoding="utf-8")
+    counts = hooks.load_usage(log, now - timedelta(days=90))
+    assert counts == {"spec": 1, "tdd": 1}
+
+
+# ---- agents:sync ----
+
+
+def test_frontmatter_reads_single_line_fields() -> None:
+    text = "---\nname: spec\ndescription: 仕様を書く\n---\n# body\n"
+    assert sync.frontmatter(text) == {"name": "spec", "description": "仕様を書く"}
+    assert sync.frontmatter("# no frontmatter") == {}
+
+
+def test_check_skill_reports_missing_critical(tmp_path: Path) -> None:
+    skill = tmp_path / "demo"
+    (skill / "evals").mkdir(parents=True)
+    (skill / "SKILL.md").write_text("---\nname: demo\ndescription: d\n---\n", encoding="utf-8")
+    cases = {"cases": [{"id": "a", "prompt": "p", "criteria": ["ふつうの基準"]}]}
+    (skill / "evals" / "evals.json").write_text(json.dumps(cases), encoding="utf-8")
+    problems = sync.check_skill(skill)
+    assert any("[critical]" in p for p in problems)
+
+
+def test_repository_skills_are_valid_and_synced() -> None:
+    root = SCRIPTS.parent
+    for skill_dir in sorted((root / ".agents" / "skills").iterdir()):
+        assert sync.check_skill(skill_dir) == []
+
+
+# ---- skills:eval ----
+
+
+def test_parse_claude_output() -> None:
+    stdout = json.dumps(
+        {
+            "result": "done",
+            "is_error": False,
+            "usage": {"input_tokens": 10, "cache_read_input_tokens": 5, "output_tokens": 3},
+        }
+    )
+    out = evals.parse_claude_output(stdout)
+    assert (out.text, out.input_tokens, out.output_tokens, out.ok) == ("done", 15, 3, True)
+    assert not evals.parse_claude_output("not json").ok
+
+
+def test_parse_codex_output() -> None:
+    lines = [
+        {"type": "item.completed", "item": {"type": "agent_message", "text": "first"}},
+        {"type": "item.completed", "item": {"type": "agent_message", "text": "final"}},
+        {"type": "turn.completed", "usage": {"input_tokens": 7, "output_tokens": 2}},
+    ]
+    out = evals.parse_codex_output("\n".join(json.dumps(x) for x in lines))
+    assert (out.text, out.input_tokens, out.output_tokens, out.ok) == ("final", 7, 2, True)
+
+
+def test_judgement_and_score() -> None:
+    criteria = ["[critical] A", "B", "[critical] C"]
+    text = (
+        'ok: {"results": [{"index": 0, "pass": true, "reason": "r"}, {"index": 1, "pass": true}]}'
+    )
+    judgements = evals.parse_judgement(text, criteria)
+    assert [j["pass"] for j in judgements] == [True, True, False]
+    passed, ratio = evals.score(judgements)
+    assert not passed
+    assert ratio == pytest.approx(2 / 3)
+    assert evals.score(
+        evals.parse_judgement(
+            '{"results": [{"index": 0, "pass": true}, {"index": 2, "pass": true}]}', criteria
+        )
+    )[0]
+
+
+# ---- doctor: Codex の trust ----
+
+doctor = load("doctor")
+
+
+def test_codex_trust_detection(tmp_path: Path) -> None:
+    project = tmp_path / "repo"
+    project.mkdir()
+    trusted = f'[projects."{project.as_posix()}"]\ntrust_level = "trusted"\n'
+    assert doctor.codex_trusted(trusted, project)
+    assert not doctor.codex_trusted(trusted.replace("trusted", "untrusted"), project)
+    assert not doctor.codex_trusted("", project)
+    assert not doctor.codex_trusted("not = [toml", project)
