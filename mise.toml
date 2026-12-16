@@ -41,6 +41,9 @@ AWS_PAGER = ""
 # Databricks: 認証は ~/.databrickscfg の OAuth プロファイル
 DATABRICKS_CONFIG_PROFILE = "devenv-dev"
 
+# CDK CLI の利用統計の送信を止める（エージェントの実行が外部通信で止まらないように）
+CDK_DISABLE_CLI_TELEMETRY = "true"
+
 # Windows でも Python の入出力を UTF-8 にする
 PYTHONUTF8 = "1"
 
@@ -51,6 +54,8 @@ description = "依存関係を入れる（clone 直後と lockfile 更新後に�
 run = [
   "uv sync --all-groups",
   "pnpm install",
+  # git hook（コミット前に check:fast と秘密情報の検査）を入れる
+  "uv run --no-sync prek install --overwrite",
 ]
 
 [tasks.doctor]
@@ -60,7 +65,7 @@ run = "python scripts/doctor.py"
 # ---- 秘密情報 ----
 
 [tasks."secrets:scan"]
-description = "git の履歴に秘密情報が入っていないか検査する（コミット前の検査は P3 の git hook）"
+description = "git の履歴に秘密情報が入っていないか検査する（コミット前は git hook が検査する）"
 run = "gitleaks git --redact --no-banner"
 
 # ---- テスト ----
@@ -74,11 +79,32 @@ description = "Python のテスト"
 run = "uv run pytest"
 
 [tasks."test:cdk"]
-description = "CDK アプリの型検査と synth"
+description = "CDK アプリの型検査・テスト（assertions とスナップショット）・synth"
 dir = "infra/cdk"
 run = [
   "pnpm run typecheck",
+  "pnpm run test",
   "pnpm run synth --quiet",
+]
+
+# ---- 品質ゲート（ADR-0011） ----
+
+[tasks.check]
+description = "すべての検査（lint・型・テスト・synth・cfn-lint・秘密情報）。CI と同じ"
+run = "python scripts/check.py"
+
+[tasks."check:fast"]
+description = "変更ファイルに関係する軽い検査だけ（数秒）。git hook からも呼ぶ"
+run = "python scripts/check.py --fast"
+
+[tasks.fmt]
+description = "自動で直せる指摘を直す（整形・import 順・lint の自動修正）"
+run = [
+  "ruff check --fix --quiet .",
+  "ruff format --quiet .",
+  "pnpm exec biome check --write --colors=off",
+  "pnpm exec taplo fmt",
+  "pnpm exec markdownlint-cli2 --fix",
 ]
 
 # ---- AWS CDK ----

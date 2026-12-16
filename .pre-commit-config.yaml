@@ -1,0 +1,12 @@
+# git hook の定義。prek（pre-commit 互換で高速）が読む。`mise run setup` で入る。
+# 検査の中身は scripts/check.py に一本化し、ここでは呼ぶだけにする（ADR-0011）
+repos:
+  - repo: local
+    hooks:
+      - id: check-fast
+        name: check:fast（ステージ済みの変更）
+        entry: mise run check:fast --staged
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
