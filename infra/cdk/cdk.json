@@ -1,5 +1,6 @@
 {
   "app": "tsx bin/app.ts",
+  "notices": false,
   "watch": {
     "include": ["bin/**", "lib/**"],
     "exclude": ["node_modules", "cdk.out", "test"]
