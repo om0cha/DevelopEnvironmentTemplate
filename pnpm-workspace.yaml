@@ -1,0 +1,6 @@
+packages:
+  - infra/cdk
+
+# インストール時のビルドスクリプト実行は明示的に許可したものだけにする（サプライチェーン対策）
+allowBuilds:
+  esbuild: true
