@@ -1,0 +1,7 @@
+# cfn-lint の設定。`mise run check` から呼ぶ（CDK の synth の後）。
+# 手書きの CloudFormation テンプレートを置くときは infra/cfn/ に置き、ここに追加する:
+#   - infra/cfn/**/*.yaml
+templates:
+  - infra/cdk/cdk.out/*.template.json
+regions:
+  - ap-northeast-1

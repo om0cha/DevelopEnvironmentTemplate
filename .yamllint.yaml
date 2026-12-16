@@ -1,0 +1,18 @@
+# yamllint の設定。`mise run check` から呼ぶ
+extends: default
+
+ignore-from-file: [.gitignore, .yamllintignore]
+
+rules:
+  # `---` を必須にしない（GitHub Actions などの慣習に合わせる）
+  document-start: disable
+  # 行長は見るが、URL などで超えるのは警告に留める
+  line-length:
+    max: 120
+    level: warning
+  # GitHub Actions の `on:` を真偽値として扱わない
+  truthy:
+    allowed-values: ["true", "false"]
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
