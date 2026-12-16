@@ -38,6 +38,17 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
    mise run test     # テスト（Python, CDK の型検査と synth）
    ```
 
+3. 環境変数と認証を設定する（初回のみ）
+
+   ```sh
+   cp mise.local.toml.example mise.local.toml   # 個人のプロファイル名など（任意）
+   cp .env.example .env                         # アプリの秘密の値（必要なときだけ）
+   aws configure sso --profile devenv-dev       # AWS（IAM Identity Center）
+   databricks auth login --host <ワークスペースURL> --profile devenv-dev
+   ```
+
+   Windows の PowerShell では `cp` の代わりに `Copy-Item` を使います。
+
 主なタスクは `mise tasks` で一覧できます。
 
 | タスク | 内容 |
@@ -46,6 +57,21 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 | `mise run doctor` | ツールの版と setup の状態を検査する |
 | `mise run test` | すべてのテスト |
 | `mise run cdk -- <args>` | CDK CLI（例: `mise run cdk -- diff`） |
+| `mise run secrets:scan` | git の履歴に秘密情報がないか検査する |
+
+## 環境変数と秘密情報
+
+値の種類ごとに置き場所を 1 つに決めています（[ADR-0010](docs/adr/0010-env-vars-and-secrets.md)）。
+
+| 種類 | 置き場所 | git |
+| --- | --- | --- |
+| 秘密でない共通の既定値 | `mise.toml` の `[env]` | 管理する |
+| 個人ごとの値（プロファイル名など） | `mise.local.toml` | 管理しない |
+| アプリの秘密の値 | `.env` | 管理しない |
+| AWS / Databricks の認証情報 | SSO / OAuth のプロファイル（ファイルには書かない） | — |
+
+`.env` の値は `mise run` のタスク出力で `[redacted]` に置き換わります。
+AWS の長期アクセスキーは使いません。`aws sso login` で短命の認証情報を取得してください。
 
 ## 設計の考え方
 
@@ -84,8 +110,8 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 | フェーズ | 内容 | 状態 |
 | --- | --- | --- |
 | P0 | 骨格と規約（本 README, git / editor 設定, docs 構造, ADR） | 完了 |
-| P1 | ツールチェーン（mise, uv, pnpm, `mise run setup` / `doctor`） | 進行中 |
-| P2 | 環境変数と秘密情報（mise `[env]`, `.env`, AWS / Databricks プロファイル） | 未着手 |
+| P1 | ツールチェーン（mise, uv, pnpm, `mise run setup` / `doctor`） | 完了 |
+| P2 | 環境変数と秘密情報（mise `[env]`, `.env`, AWS / Databricks プロファイル） | 進行中 |
 | P3 | 品質ゲート（`mise run check:fast` / `check`, prek, gitleaks） | 未着手 |
 | P4 | エージェント層（AGENTS.md, skills と eval, hooks, MCP 切替） | 未着手 |
 | P5 | ワークフローと CI/CD（research → spec → TDD → PR → retro） | 未着手 |
