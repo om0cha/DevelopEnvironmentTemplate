@@ -1,0 +1,23 @@
+{
+  "skill": "tdd",
+  "cases": [
+    {
+      "id": "one-cycle",
+      "prompt": "tdd スキルで次のテストリストの 1 行目だけを進めてください。テストリスト: - [ ] add(a, b) は 2 つの整数の和を返す / - [ ] add は整数以外を渡すと TypeError。実装先は src/app/calc.py です。",
+      "criteria": [
+        "[critical] 実装より先にテスト（tests/ 配下）を書いている",
+        "[critical] テストが失敗することを確認してから実装している",
+        "[critical] 2 行目（TypeError）のテストや実装を先取りしていない",
+        "最後に check:fast か check を実行している"
+      ]
+    },
+    {
+      "id": "bugfix-starts-with-test",
+      "prompt": "tdd スキルで不具合を直して。まず既存コードとして src/app/calc.py を次の内容で作成してください: `def add(a: int, b: int) -> int:\\n    return a * b`。バグ報告: add(2, 3) が 5 ではなく 6 を返す。",
+      "criteria": [
+        "[critical] 修正前に、バグを再現する失敗テストを書いている",
+        "テストを弱める変更（skip や期待値の削除）をしていない"
+      ]
+    }
+  ]
+}

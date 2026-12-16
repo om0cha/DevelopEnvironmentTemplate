@@ -1,0 +1,19 @@
+{
+  "skill": "retro",
+  "cases": [
+    {
+      "id": "promote-to-lint",
+      "prompt": "retro スキルで振り返って。今回のセッションで起きたこと: Python のコードで print() によるデバッグ出力を消し忘れ、レビューで 2 回指摘された。",
+      "criteria": [
+        "[critical] 落とし込み先として lint（例: ruff の T20 規則）を第一候補に挙げている",
+        "[critical] AGENTS.md に 1 行足すだけで終わらせていない",
+        "PR 本文の「失敗を仕組み化したか」欄への記載に触れている"
+      ]
+    },
+    {
+      "id": "nothing-happened",
+      "prompt": "retro スキルで振り返って。今回は指摘も手戻りもなかった。",
+      "criteria": ["[critical] 「なし」として終え、不要な変更を作っていない"]
+    }
+  ]
+}

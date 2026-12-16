@@ -107,6 +107,20 @@ run = [
   "pnpm exec markdownlint-cli2 --fix",
 ]
 
+# ---- エージェント層（ADR-0006, ADR-0012） ----
+
+[tasks."agents:sync"]
+description = ".agents/skills/ を .claude/skills/ へ複製する（スキルを変えたら実行）"
+run = "python scripts/agents_sync.py"
+
+[tasks."skills:eval"]
+description = "スキルを Claude Code / Codex で解かせて合格率・トークン・時間を測る（例: mise run skills:eval -- spec）"
+run = "python scripts/skills_eval.py"
+
+[tasks."skills:usage"]
+description = "スキルの利用回数を集計し、使われていないスキルを出す（棚卸し用）"
+run = "python scripts/agent_hooks.py usage-report"
+
 # ---- AWS CDK ----
 
 [tasks.cdk]
