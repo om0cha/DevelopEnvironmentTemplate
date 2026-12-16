@@ -1,0 +1,52 @@
+# ==== 秘密情報・ローカル設定（絶対にコミットしない） ====
+.env
+.env.*
+!.env.example
+mise.local.toml
+mise.*.local.toml
+*.pem
+*.key
+credentials*.json
+
+# ==== エージェント / ツールのローカル状態 ====
+.logs/
+.claude/settings.local.json
+.claude/worktrees/
+
+# ==== Python ====
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.egg-info/
+build/
+dist/
+
+# ==== Node / TypeScript ====
+node_modules/
+.pnpm-store/
+*.tsbuildinfo
+
+# ==== AWS CDK / CloudFormation ====
+cdk.out/
+cdk.context.local.json
+packaged*.yaml
+
+# ==== Databricks ====
+.databricks/
+
+# ==== OS / エディタ ====
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

@@ -1,0 +1,22 @@
+# 改行コードを LF に統一する（Mac / Windows 混在環境で差分ノイズとスクリプト破損を防ぐ）
+* text=auto eol=lf
+
+# Windows でしか実行しないスクリプトは CRLF のまま扱う
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+
+# バイナリ
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.zip  binary
+*.gz   binary
+*.whl  binary
+*.parquet binary
+
+# lockfile は差分表示を抑える（レビュー時のノイズ削減）
+uv.lock         linguist-generated=true -diff
+pnpm-lock.yaml  linguist-generated=true -diff

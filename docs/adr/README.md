@@ -1,0 +1,34 @@
+# ADR（Architecture Decision Records）
+
+後から覆しにくい判断を、そのときの背景と比較した選択肢ごと残します。
+形式は [MADR](https://adr.github.io/madr/) を日本語にしたものです（[template.md](template.md)）。
+
+## いつ書くか
+
+- ツールやライブラリを選ぶ / やめるとき
+- ディレクトリ構成、権限、データの流れなど、変えると多くのファイルに波及するもの
+- エージェントの権限や MCP / CLI の扱いなど、安全性に関わるもの
+- 迷って複数案を比べたとき（比べた結果を残す価値がある）
+
+迷ったら書きます。書く手間より、後から理由が分からなくなる損失のほうが大きいからです。
+
+## 書き方
+
+1. `template.md` を `NNNN-<kebab-case-title>.md` としてコピーする（番号は連番）
+2. `status: proposed` で PR を出し、マージ時に `accepted` にする
+3. 判断を覆すときは古い ADR を消さず、`status: superseded by ADR-NNNN` にして新しい ADR を書く
+4. 下の一覧に 1 行追加する
+
+## 一覧
+
+| 番号 | タイトル | 状態 |
+| --- | --- | --- |
+| [0001](0001-record-architecture-decisions.md) | 判断を ADR で記録する | accepted |
+| [0002](0002-repository-layout.md) | リポジトリ構成と docs を記憶の正本にする | accepted |
+| [0003](0003-toolchain-mise-uv-pnpm.md) | mise を唯一の入口にし、uv と pnpm を使う | accepted |
+| [0004](0004-cdk-in-typescript.md) | CDK アプリは TypeScript で書く | accepted |
+| [0005](0005-cross-platform-windows-native.md) | Windows はネイティブで対応し、補助スクリプトは Python で書く | accepted |
+| [0006](0006-harness-agnostic-agent-layer.md) | エージェント設定は AGENTS.md と .agents/skills を正本にする | accepted |
+| [0007](0007-github-issues-as-tickets.md) | チケットは GitHub Issues、中身はリポジトリのファイル | accepted |
+| [0008](0008-distribution-template-repository.md) | Template repository で配布し、更新追従は Copier | accepted |
+| [0009](0009-mcp-vs-cli.md) | MCP と CLI の使い分け | proposed |
