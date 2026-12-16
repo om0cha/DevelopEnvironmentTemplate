@@ -33,9 +33,9 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
    ```sh
    mise trust        # このリポジトリの mise.toml を信頼する
    mise install      # Python / Node / uv / pnpm / AWS CLI / Databricks CLI / gh
-   mise run setup    # Python と Node の依存を入れる
+   mise run setup    # Python と Node の依存を入れ、git hook を入れる
    mise run doctor   # 版と状態を検査する。問題があれば直し方を表示する
-   mise run test     # テスト（Python, CDK の型検査と synth）
+   mise run check    # すべての検査（CI と同じ）
    ```
 
 3. 環境変数と認証を設定する（初回のみ）
@@ -55,7 +55,10 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 | --- | --- |
 | `mise run setup` | 依存関係を入れる（clone 直後と lockfile 更新後） |
 | `mise run doctor` | ツールの版と setup の状態を検査する |
-| `mise run test` | すべてのテスト |
+| `mise run check` | すべての検査（lint・型・テスト・synth・cfn-lint・秘密情報）。CI と同じ |
+| `mise run check:fast` | 変更ファイルに関係する軽い検査だけ（数秒）。コミット前に自動で走る |
+| `mise run fmt` | 自動で直せる指摘を直す（整形・import 順など） |
+| `mise run test` | テストだけ（Python と CDK） |
 | `mise run cdk -- <args>` | CDK CLI（例: `mise run cdk -- diff`） |
 | `mise run secrets:scan` | git の履歴に秘密情報がないか検査する |
 
@@ -72,6 +75,22 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 
 `.env` の値は `mise run` のタスク出力で `[redacted]` に置き換わります。
 AWS の長期アクセスキーは使いません。`aws sso login` で短命の認証情報を取得してください。
+
+## 品質ゲート
+
+検査はすべて `scripts/check.py` に集約し、`mise run check` / `check:fast` から呼びます（[ADR-0011](docs/adr/0011-quality-gates.md)）。
+画面には失敗した検査・失敗箇所の抜粋・直し方だけが出ます。全出力は `.logs/check/` に残ります。
+
+| 対象 | 検査 |
+| --- | --- |
+| Python | ruff（lint / format）, pyright（strict）, pytest + coverage |
+| TypeScript / JSON | biome, tsc, vitest（CDK の assertions とスナップショット） |
+| AWS | cdk synth（cdk-nag の AwsSolutions を含む）, cfn-lint |
+| Markdown / YAML / TOML | markdownlint, yamllint, taplo |
+| 秘密情報 | gitleaks（コミット前はステージ済みの変更、`check` では履歴） |
+
+コミット前には prek（pre-commit 互換の git hook）が `check:fast` を実行します。
+git hook は `mise` と `.venv` が PATH にあるシェル（`mise activate` 済み）で動きます。
 
 ## 設計の考え方
 
@@ -101,7 +120,7 @@ AWS の長期アクセスキーは使いません。`aws sso login` で短命の
 ├── tests/               # Python テスト                                       … P1
 ├── infra/cdk/           # AWS CDK アプリ（TypeScript）                        … P1
 ├── scripts/             # 補助スクリプト（Python, 標準ライブラリのみ）         … P1
-├── infra/cfn/           # 素の CloudFormation テンプレート                    … P3
+├── infra/cfn/           # 素の CloudFormation テンプレート（必要になったら）  … P3
 └── databricks/          # Declarative Automation Bundles                      … P5
 ```
 
@@ -111,8 +130,8 @@ AWS の長期アクセスキーは使いません。`aws sso login` で短命の
 | --- | --- | --- |
 | P0 | 骨格と規約（本 README, git / editor 設定, docs 構造, ADR） | 完了 |
 | P1 | ツールチェーン（mise, uv, pnpm, `mise run setup` / `doctor`） | 完了 |
-| P2 | 環境変数と秘密情報（mise `[env]`, `.env`, AWS / Databricks プロファイル） | 進行中 |
-| P3 | 品質ゲート（`mise run check:fast` / `check`, prek, gitleaks） | 未着手 |
+| P2 | 環境変数と秘密情報（mise `[env]`, `.env`, AWS / Databricks プロファイル） | 完了 |
+| P3 | 品質ゲート（`mise run check:fast` / `check`, prek, gitleaks） | 進行中 |
 | P4 | エージェント層（AGENTS.md, skills と eval, hooks, MCP 切替） | 未着手 |
 | P5 | ワークフローと CI/CD（research → spec → TDD → PR → retro） | 未着手 |
 | P6 | テンプレート化と配布（Template repository, Copier） | 未着手 |

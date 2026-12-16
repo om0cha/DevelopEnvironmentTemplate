@@ -36,7 +36,7 @@ deciders: [om0cha]
 | Databricks の認証情報 | `databricks auth login` の OAuth プロファイル（`DATABRICKS_CONFIG_PROFILE` で選ぶ） | 書かない |
 
 - `.env` の値はタスク出力で `[redacted]` に置き換える（`redact = true` と `redactions`）。暗号化ではない
-- gitleaks で履歴を検査する（`mise run secrets:scan`）。コミット前の検査は P3 の git hook、push 時の検査は P5 の Push protection
+- gitleaks で履歴を検査する（`mise run secrets:scan`）。コミット前の検査は git hook（ADR-0011）、push 時の検査は P5 の Push protection
 - `mise run doctor` が `.env` / `mise.local.toml` の誤コミット、`.env` のキー不足、プロファイルの有無を検査する
 
 ### 結果
