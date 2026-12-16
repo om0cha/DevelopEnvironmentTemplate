@@ -1,11 +1,15 @@
 # clone 直後の手順（mise install → setup → doctor → test）が Mac / Windows / Linux で通ることを確かめる。
 # P1 の完了条件そのもの。品質ゲート全体の CI は P3 / P5 で ci.yml として追加する。
+# macOS（arm64）のホストランナーは容量不足で割り当てられないことがあるため、
+# PR では ubuntu / windows だけを回し、macOS は main への push・毎晩・手動実行で確かめる。
 name: bootstrap
 
 on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "0 18 * * *" # 毎日 03:00 JST
   workflow_dispatch:
 
 permissions:
@@ -21,7 +25,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request'
+          && '["ubuntu-latest", "windows-latest"]'
+          || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
