@@ -1,0 +1,15 @@
+// markdownlint の設定。`mise run check` から呼ぶ
+{
+  "config": {
+    "default": true,
+    // 行長: 日本語の文章は折り返さない
+    "MD013": false,
+    // 同じ見出し名は別の節なら許す（ADR の「結果」など）
+    "MD024": { "siblings_only": true },
+    // <details> などの HTML は許す
+    "MD033": false
+  },
+  "globs": ["**/*.md"],
+  "ignores": ["**/node_modules/**", ".venv/**", "**/cdk.out/**", "LICENSE"],
+  "gitignore": true
+}

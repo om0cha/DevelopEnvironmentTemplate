@@ -1,0 +1,7 @@
+# taplo（TOML の整形）の設定。`mise run check` / `mise run fmt` から呼ぶ
+exclude = ["**/node_modules/**", ".venv/**", "uv.lock"]
+
+[formatting]
+align_comments = false
+array_auto_collapse = false
+column_width = 100

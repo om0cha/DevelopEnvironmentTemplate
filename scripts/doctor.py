@@ -7,13 +7,14 @@
 
 from __future__ import annotations
 
+import configparser
+import io
 import os
 import platform
 import re
 import shutil
 import subprocess
 import sys
-import configparser
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -108,7 +109,9 @@ def check_tools(report: Report) -> None:
             continue
         out = run(tool.command, *tool.version_args)
         if out is None:
-            report.error(f"{tool.command} が見つからない（mise.toml: {tool.key} = {want}）", "`mise install`")
+            report.error(
+                f"{tool.command} が見つからない（mise.toml: {tool.key} = {want}）", "`mise install`"
+            )
             continue
         have = first_version(out)
         if have is None or not version_matches(have, want):
@@ -143,7 +146,7 @@ def env_keys(path: Path) -> set[str]:
     """KEY=VALUE 形式のファイルから、コメントでない行のキーを集める。値は読まない。"""
     if not path.is_file():
         return set()
-    keys = set()
+    keys: set[str] = set()
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line and not line.startswith("#") and "=" in line:
@@ -202,8 +205,10 @@ def check_profiles(report: Report) -> None:
 
 
 def main() -> int:
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+    # Windows の既定コードページでも日本語を出せるようにする
+    stdout: object = sys.stdout
+    if isinstance(stdout, io.TextIOWrapper):
+        stdout.reconfigure(encoding="utf-8")
     report = Report(errors=[], warnings=[])
     check_mise(report)
     check_tools(report)

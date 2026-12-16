@@ -1,4 +1,4 @@
-import { RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
+import { RemovalPolicy, Stack, type StackProps, Validations } from "aws-cdk-lib";
 import { BlockPublicAccess, Bucket, BucketEncryption } from "aws-cdk-lib/aws-s3";
 import type { Construct } from "constructs";
 
@@ -18,6 +18,13 @@ export class BaseStack extends Stack {
       enforceSSL: true,
       versioned: true,
       removalPolicy: RemovalPolicy.RETAIN,
+    });
+
+    // cdk-nag の指摘を受け入れる（抑止する）ときは、必ず理由を書く（レビューで判断できるように）
+    Validations.of(this.artifactBucket).acknowledge({
+      id: "AwsSolutions-S1",
+      reason:
+        "テンプレートの見本用バケット。実プロジェクトではアクセスログ用バケットを用意して有効にする",
     });
   }
 }

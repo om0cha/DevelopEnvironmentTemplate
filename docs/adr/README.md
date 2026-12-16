@@ -33,3 +33,4 @@
 | [0008](0008-distribution-template-repository.md) | Template repository で配布し、更新追従は Copier | accepted |
 | [0009](0009-mcp-vs-cli.md) | MCP と CLI の使い分け | proposed |
 | [0010](0010-env-vars-and-secrets.md) | 環境変数はリポジトリ内で定義し、認証情報はプロファイルに任せる | accepted |
+| [0011](0011-quality-gates.md) | 品質ゲートは 1 つのランナーに集約し、mise run check から呼ぶ | accepted |
