@@ -17,6 +17,36 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 | パッケージ | uv（Python）, pnpm（Node / TypeScript） |
 | チケット | GitHub Issues + Projects |
 
+## はじめかた
+
+1. mise を入れ、シェルで有効にする
+
+   | OS | インストール | 有効化 |
+   | --- | --- | --- |
+   | macOS | `brew install mise` | `~/.zshrc` に `eval "$(mise activate zsh)"` |
+   | Windows | `winget install jdx.mise` | PowerShell の `$PROFILE` に `mise activate pwsh \| Out-String \| Invoke-Expression` |
+
+   Windows では Git for Windows を入れ、`git config --global core.longpaths true` を設定してください。
+
+2. リポジトリで次を実行する
+
+   ```sh
+   mise trust        # このリポジトリの mise.toml を信頼する
+   mise install      # Python / Node / uv / pnpm / AWS CLI / Databricks CLI / gh
+   mise run setup    # Python と Node の依存を入れる
+   mise run doctor   # 版と状態を検査する。問題があれば直し方を表示する
+   mise run test     # テスト（Python, CDK の型検査と synth）
+   ```
+
+主なタスクは `mise tasks` で一覧できます。
+
+| タスク | 内容 |
+| --- | --- |
+| `mise run setup` | 依存関係を入れる（clone 直後と lockfile 更新後） |
+| `mise run doctor` | ツールの版と setup の状態を検査する |
+| `mise run test` | すべてのテスト |
+| `mise run cdk -- <args>` | CDK CLI（例: `mise run cdk -- diff`） |
+
 ## 設計の考え方
 
 1. **入口は 1 つ**: 人もエージェントも CI も `mise run <task>` だけを叩く。検証は `mise run check` に集約する。
@@ -36,14 +66,15 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 ├── AGENTS.md            # エージェント向けの地図（約 100 行）                 … P4
 ├── CLAUDE.md            # AGENTS.md を import し Claude 固有の差分だけ書く    … P4
 ├── mise.toml            # ツールの版・環境変数・タスク                         … P1
-├── pyproject.toml       # uv workspace                                        … P1
+├── pyproject.toml       # Python プロジェクト（uv）                           … P1
 ├── .agents/skills/      # スキルの正本（Claude 側へは同期）                    … P4
 ├── .claude/ .codex/     # ハーネス別の設定                                    … P4
-├── .github/             # Issue / PR テンプレート、CI                         … P5
+├── .github/             # CI（bootstrap は P1）、Issue / PR テンプレート      … P5
 ├── docs/                # 仕様・実行計画・ADR・参考資料                       … P0
 ├── src/                 # Python パッケージ                                   … P1
 ├── tests/               # Python テスト                                       … P1
 ├── infra/cdk/           # AWS CDK アプリ（TypeScript）                        … P1
+├── scripts/             # 補助スクリプト（Python, 標準ライブラリのみ）         … P1
 ├── infra/cfn/           # 素の CloudFormation テンプレート                    … P3
 └── databricks/          # Declarative Automation Bundles                      … P5
 ```
@@ -52,8 +83,8 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 
 | フェーズ | 内容 | 状態 |
 | --- | --- | --- |
-| P0 | 骨格と規約（本 README, git / editor 設定, docs 構造, ADR） | 進行中 |
-| P1 | ツールチェーン（mise, uv, pnpm, `mise run setup` / `doctor`） | 未着手 |
+| P0 | 骨格と規約（本 README, git / editor 設定, docs 構造, ADR） | 完了 |
+| P1 | ツールチェーン（mise, uv, pnpm, `mise run setup` / `doctor`） | 進行中 |
 | P2 | 環境変数と秘密情報（mise `[env]`, `.env`, AWS / Databricks プロファイル） | 未着手 |
 | P3 | 品質ゲート（`mise run check:fast` / `check`, prek, gitleaks） | 未着手 |
 | P4 | エージェント層（AGENTS.md, skills と eval, hooks, MCP 切替） | 未着手 |

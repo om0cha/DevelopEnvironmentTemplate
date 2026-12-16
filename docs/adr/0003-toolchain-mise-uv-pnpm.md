@@ -27,7 +27,7 @@ Mac と Windows の両方で、Python・Node・AWS CLI・Databricks CLI など�
 
 選択肢 1 を採用する。人・エージェント・CI はすべて `mise run <task>` を使い、検証は `mise run check` に集約する。
 
-- Python の依存は uv（workspace と `uv.lock`）
+- Python の依存は uv（`uv.lock`。パッケージが増えたら uv workspace にする）
 - Node の依存は pnpm（厳密な lock と速度）
 - AWS CLI v2・Databricks CLI・gh なども mise の `[tools]` で版を固定する
 

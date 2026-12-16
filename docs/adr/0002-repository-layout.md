@@ -29,7 +29,7 @@ deciders: [om0cha]
 選択肢 1 を採用する。
 
 ```text
-src/            Python パッケージ（uv workspace）
+src/            Python パッケージ（uv）
 tests/          Python テスト
 infra/cdk/      AWS CDK アプリ（TypeScript）
 infra/cfn/      素の CloudFormation テンプレート
