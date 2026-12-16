@@ -1,0 +1,59 @@
+#:schema https://mise.jdx.dev/schema/mise.json
+# 開発環境の唯一の入口。ツールの版・環境変数・タスクをここで定義する（ADR-0003）。
+# 人もエージェントも CI も `mise run <task>` を使う。タスク一覧は `mise tasks`。
+
+min_version = "2026.12.0"
+
+[tools]
+# Databricks Runtime 18 LTS（Python 3.12）に合わせる
+python = "3.12"
+# Active LTS
+node = "24"
+uv = "0.13.16"
+# pnpm 12 は npm 配布版を使う（Mac / Windows とも同じ経路で入る）
+"npm:pnpm" = "12.29.0"
+aws-cli = "2.44.1"
+databricks-cli = "1.31.0"
+gh = "2.102.0"
+
+[env]
+# uv sync が作る .venv を自動で有効にする（.venv がなければ何もしない）
+_.python.venv = { path = ".venv", create = false }
+
+# ---- セットアップ・診断 ----
+
+[tasks.setup]
+description = "依存関係を入れる（clone 直後と lockfile 更新後に実行）"
+run = [
+  "uv sync --all-groups",
+  "pnpm install",
+]
+
+[tasks.doctor]
+description = "ツールの版と setup の状態を検査し、直し方を表示する"
+run = "python scripts/doctor.py"
+
+# ---- テスト ----
+
+[tasks.test]
+description = "すべてのテストを実行する"
+depends = ["test:py", "test:cdk"]
+
+[tasks."test:py"]
+description = "Python のテスト"
+run = "uv run pytest"
+
+[tasks."test:cdk"]
+description = "CDK アプリの型検査と synth"
+dir = "infra/cdk"
+run = [
+  "pnpm run typecheck",
+  "pnpm run synth --quiet",
+]
+
+# ---- AWS CDK ----
+
+[tasks.cdk]
+description = "CDK CLI を実行する（例: mise run cdk -- diff）"
+dir = "infra/cdk"
+run = "pnpm exec cdk"
