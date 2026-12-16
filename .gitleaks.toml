@@ -1,0 +1,14 @@
+# gitleaks の設定。既定のルールをすべて使い、雛形ファイルだけ除外する。
+title = "devenv-template gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "値を含まない雛形とロックファイル"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)mise\.local\.toml\.example$''',
+  '''(^|/)uv\.lock$''',
+  '''(^|/)pnpm-lock\.yaml$''',
+]

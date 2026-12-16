@@ -13,12 +13,14 @@ import re
 import shutil
 import subprocess
 import sys
+import configparser
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 IS_WINDOWS = platform.system() == "Windows"
+IN_CI = os.environ.get("CI", "").lower() == "true"
 
 
 @dataclass(frozen=True)
@@ -38,7 +40,11 @@ TOOLS = (
     Tool("aws-cli", "aws", ("--version",)),
     Tool("databricks-cli", "databricks", ("--version",)),
     Tool("gh", "gh", ("--version",)),
+    Tool("gitleaks", "gitleaks", ("version",)),
 )
+
+# git に入れてはいけないファイル（ADR-0010）
+NEVER_COMMIT = (".env", "mise.local.toml")
 
 
 @dataclass
@@ -133,6 +139,68 @@ def check_git(report: Report) -> None:
         )
 
 
+def env_keys(path: Path) -> set[str]:
+    """KEY=VALUE 形式のファイルから、コメントでない行のキーを集める。値は読まない。"""
+    if not path.is_file():
+        return set()
+    keys = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            keys.add(line.split("=", 1)[0].removeprefix("export ").strip())
+    return keys
+
+
+def check_secrets(report: Report) -> None:
+    tracked = run("git", "ls-files", "--", *NEVER_COMMIT)
+    if tracked:
+        names = ", ".join(tracked.splitlines())
+        report.error(
+            f"秘密情報を置くファイルが git の管理下にある: {names}",
+            f"`git rm --cached {names}` でコミット対象から外し、値が漏れていればローテーションする",
+        )
+
+    missing = env_keys(ROOT / ".env.example") - env_keys(ROOT / ".env")
+    if missing:
+        report.warn(
+            f".env に未設定のキーがある: {', '.join(sorted(missing))}",
+            "`.env.example` を参考に `.env` へ追加する",
+        )
+
+    if not IN_CI and os.environ.get("AWS_ACCESS_KEY_ID"):
+        report.warn(
+            "AWS の長期アクセスキーが環境変数にある（このテンプレートはプロファイルを使う）",
+            "AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY を外し、`aws sso login` を使う",
+        )
+
+
+def check_profiles(report: Report) -> None:
+    """AWS と Databricks のプロファイルがあるか。CI では使わないので検査しない。"""
+    if IN_CI:
+        return
+
+    aws_profile = os.environ.get("AWS_PROFILE")
+    profiles = run("aws", "configure", "list-profiles")
+    if aws_profile and profiles is not None and aws_profile not in profiles.splitlines():
+        report.warn(
+            f"AWS プロファイル `{aws_profile}` がない",
+            f"`aws configure sso --profile {aws_profile}` で作り、`aws sso login` する。"
+            "別名を使うなら mise.local.toml の AWS_PROFILE を変える",
+        )
+
+    dbx_profile = os.environ.get("DATABRICKS_CONFIG_PROFILE")
+    cfg_path = Path(os.environ.get("DATABRICKS_CONFIG_FILE", Path.home() / ".databrickscfg"))
+    if dbx_profile:
+        cfg = configparser.ConfigParser()
+        cfg.read(cfg_path, encoding="utf-8")
+        if not cfg.has_section(dbx_profile):
+            report.warn(
+                f"Databricks プロファイル `{dbx_profile}` がない（{cfg_path}）",
+                f"`databricks auth login --host <ワークスペースURL> --profile {dbx_profile}`。"
+                "別名を使うなら mise.local.toml の DATABRICKS_CONFIG_PROFILE を変える",
+            )
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -141,6 +209,8 @@ def main() -> int:
     check_tools(report)
     check_setup(report)
     check_git(report)
+    check_secrets(report)
+    check_profiles(report)
 
     for item in report.warnings:
         print(f"[warn]  {item}")

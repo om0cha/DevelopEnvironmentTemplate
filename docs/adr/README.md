@@ -32,3 +32,4 @@
 | [0007](0007-github-issues-as-tickets.md) | チケットは GitHub Issues、中身はリポジトリのファイル | accepted |
 | [0008](0008-distribution-template-repository.md) | Template repository で配布し、更新追従は Copier | accepted |
 | [0009](0009-mcp-vs-cli.md) | MCP と CLI の使い分け | proposed |
+| [0010](0010-env-vars-and-secrets.md) | 環境変数はリポジトリ内で定義し、認証情報はプロファイルに任せる | accepted |

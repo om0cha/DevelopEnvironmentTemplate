@@ -4,6 +4,9 @@
 
 min_version = "2026.12.0"
 
+# タスクの出力に出た値を [redacted] に置き換える変数名のパターン（暗号化ではない。ADR-0010）
+redactions = ["*_TOKEN", "*_SECRET*", "*_PASSWORD*", "*_API_KEY", "*_CLIENT_SECRET"]
+
 [tools]
 # Databricks Runtime 18 LTS（Python 3.12）に合わせる
 python = "3.12"
@@ -15,10 +18,31 @@ uv = "0.13.16"
 aws-cli = "2.44.1"
 databricks-cli = "1.31.0"
 gh = "2.102.0"
+gitleaks = "8.30.1"
 
 [env]
+# 環境変数の置き場所（ADR-0010）
+#   秘密でない共通の既定値 → ここ（mise.toml、git 管理）
+#   個人ごとの値（プロファイル名など） → mise.local.toml（git 管理外。雛形は mise.local.toml.example）
+#   アプリが使う秘密の値 → .env（git 管理外。雛形は .env.example）
+#   AWS / Databricks の認証情報 → どこにも書かない。SSO / OAuth のプロファイルを使う
+
 # uv sync が作る .venv を自動で有効にする（.venv がなければ何もしない）
 _.python.venv = { path = ".venv", create = false }
+# .env があれば読み込み、タスク出力では値を伏せる
+_.file = { path = ".env", redact = true }
+
+# AWS: 認証はプロファイル（IAM Identity Center）。長期のアクセスキーは使わない
+AWS_PROFILE = "devenv-dev"
+AWS_REGION = "ap-northeast-1"
+# ページャで止まらないようにする（エージェントが対話待ちで固まるのを防ぐ）
+AWS_PAGER = ""
+
+# Databricks: 認証は ~/.databrickscfg の OAuth プロファイル
+DATABRICKS_CONFIG_PROFILE = "devenv-dev"
+
+# Windows でも Python の入出力を UTF-8 にする
+PYTHONUTF8 = "1"
 
 # ---- セットアップ・診断 ----
 
@@ -32,6 +56,12 @@ run = [
 [tasks.doctor]
 description = "ツールの版と setup の状態を検査し、直し方を表示する"
 run = "python scripts/doctor.py"
+
+# ---- 秘密情報 ----
+
+[tasks."secrets:scan"]
+description = "git の履歴に秘密情報が入っていないか検査する（コミット前の検査は P3 の git hook）"
+run = "gitleaks git --redact --no-banner"
 
 # ---- テスト ----
 

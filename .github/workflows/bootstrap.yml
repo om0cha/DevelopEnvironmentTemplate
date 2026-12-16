@@ -1,9 +1,10 @@
 # clone 直後の手順（mise install → setup → doctor → test）が Mac / Windows / Linux で通ることを確かめる。
 # P1 の完了条件そのもの。品質ゲート全体の CI は P3 / P5 で ci.yml として追加する。
+# macOS（arm64）のホストランナーは容量不足で割り当てられず PR が止まることがあるため、
+# 当面は main への push と手動実行だけで 3 OS を確かめる（PR 時の CI は P3 / P5 で見直す）。
 name: bootstrap
 
 on:
-  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
