@@ -127,6 +127,23 @@ Dependabot が見ない `mise.toml` のツールは、`mise audit` で脆弱性�
 
 脆弱性の報告方法と対策の一覧は [SECURITY.md](SECURITY.md) にあります。
 
+## PR から呼ぶエージェントとデプロイ
+
+どれも任意です。secret や variable を入れるまでは動かず、CI も失敗しません（[ADR-0016](docs/adr/0016-ci-agents-and-oidc-deploy.md)）。
+
+| 使いたいこと | 入れるもの | 使い方 |
+| --- | --- | --- |
+| PR / Issue から Claude に頼む | secret `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token`）か `ANTHROPIC_API_KEY` | コメントに `@claude 〇〇して` |
+| PR を Codex にレビューさせる | variable `CODEX_REVIEW=true`、secret `OPENAI_API_KEY` | PR を開くと自動でコメント |
+| PR に `cdk diff` を出す | 下の OIDC スタック、variable `AWS_DIFF_ROLE_ARN`、`AWS_REGION` | CDK を変える PR で自動 |
+| AWS にデプロイする | 下の OIDC スタック、environment `dev` の variable `AWS_DEPLOY_ROLE_ARN`、`AWS_REGION` | Actions → deploy → Run workflow（main のみ） |
+
+AWS を使う場合は、最初に人が一度だけ次を行います（エージェントにはデプロイさせません）。
+
+1. `infra/cdk/cdk.json` の `github:repository` を自分のリポジトリにする（アカウントに GitHub の OIDC プロバイダーが既にあれば `github:oidcProviderArn` も）
+2. `mise run cdk -- bootstrap` と `mise run cdk -- deploy GitHubOidcStack`（管理者のプロファイルで）
+3. 出力された 2 つのロールの ARN を、上の variable に登録する
+
 ## 設計の考え方
 
 1. **入口は 1 つ**: 人もエージェントも CI も `mise run <task>` だけを叩く。検証は `mise run check` に集約する。

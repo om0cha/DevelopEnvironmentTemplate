@@ -30,6 +30,9 @@ REQUIRED_CHECKS = [
     "pr-check",
 ]
 
+# deploy.yml が使う environment。main からの実行だけを許す（承認者は Settings → Environments で人が足す）
+DEPLOY_ENVIRONMENT = "dev"
+
 # Issue テンプレートと pr-check が使うラベル（名前: (色, 説明)）。既にあれば色と説明をそろえる
 LABELS: dict[str, tuple[str, str]] = {
     "feature": ("1d76db", "機能・振る舞いの変更（spec を書く）"),
@@ -140,6 +143,7 @@ def plan(repo: str) -> list[str]:
         f"ルールセット `{RULESET_NAME}`（既定ブランチ）: 削除と force push を禁止、PR 必須（squash のみ）"
     )
     lines += [f"  必須チェック: {c}" for c in REQUIRED_CHECKS]
+    lines.append(f"environment `{DEPLOY_ENVIRONMENT}`: main ブランチからのデプロイだけを許す")
     lines.append("ラベル（なければ作り、あれば色と説明をそろえる）:")
     lines += [f"  {name}: {desc}" for name, (_, desc) in LABELS.items()]
     return lines
@@ -155,6 +159,19 @@ def apply(repo: str) -> None:
         gh("-X", "PUT", f"repos/{repo}/rulesets/{same[0]['id']}", body=ruleset())
     else:
         gh("-X", "POST", f"repos/{repo}/rulesets", body=ruleset())
+    env_path = f"repos/{repo}/environments/{DEPLOY_ENVIRONMENT}"
+    policy = {"protected_branches": False, "custom_branch_policies": True}
+    gh("-X", "PUT", env_path, body={"deployment_branch_policy": policy})
+    branches = cast("dict[str, Any]", gh(f"{env_path}/deployment-branch-policies") or {}).get(
+        "branch_policies", []
+    )
+    if not any(b.get("name") == "main" for b in cast("list[dict[str, Any]]", branches)):
+        gh(
+            "-X",
+            "POST",
+            f"{env_path}/deployment-branch-policies",
+            body={"name": "main", "type": "branch"},
+        )
     labels = cast("list[dict[str, Any]]", gh(f"repos/{repo}/labels?per_page=100") or [])
     names = {str(label.get("name")) for label in labels}
     for name, (color, desc) in LABELS.items():
