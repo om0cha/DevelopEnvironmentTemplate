@@ -3,6 +3,7 @@
 `mise run github:settings` は、何を変えるかを表示するだけ。
 `mise run github:settings -- --apply` で、人が自分の gh の認証で適用する（リポジトリの管理者権限が要る）。
 何度実行しても同じ結果になる。エージェントには実行させない（リポジトリ設定は人が変える）。
+Dependency graph だけは REST API で切り替えられないので、Settings → Advanced Security で有効にする。
 """
 
 from __future__ import annotations
@@ -154,6 +155,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     opts = parser.parse_args(argv)
     repo = opts.repo or current_repo()
     print("\n".join(plan(repo)))
+    print(
+        f"\n手作業: https://github.com/{repo}/settings/security_analysis で Dependency graph を有効にする（dependency-review に必要）"
+    )
     if not opts.apply:
         print("\n適用するには: mise run github:settings -- --apply")
         return 0

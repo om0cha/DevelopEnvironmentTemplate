@@ -117,9 +117,10 @@ PR と main への push で、3 OS の `bootstrap`（setup → doctor → check�
 
 テンプレートから作ったリポジトリでは、最初に一度だけ次を行います。
 
-1. `mise run github:settings -- --apply`（管理者が自分の gh で実行）
-2. [Renovate](https://github.com/apps/renovate) の GitHub App をリポジトリにインストールする
-3. `.github/CODEOWNERS` を自分のアカウントかチームに書き換える
+1. Settings → Advanced Security で **Dependency graph** を有効にする（API では切り替えられない。無効のままだと dependency-review が 403 で落ちる）
+2. `mise run github:settings -- --apply`（管理者が自分の gh で実行）
+3. [Renovate](https://github.com/apps/renovate) の GitHub App をリポジトリにインストールする
+4. `.github/CODEOWNERS` を自分のアカウントかチームに書き換える
 
 脆弱性の報告方法と対策の一覧は [SECURITY.md](SECURITY.md) にあります。
 
