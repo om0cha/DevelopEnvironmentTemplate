@@ -52,7 +52,7 @@
   デプロイは CI か人が行う。読み取り（`describe` / `list` / `cdk synth` / `cdk diff`）は可
 - **git**: main に直接 push しない。force push しない。コミットは Conventional Commits
 - **検査を弱めない**: テストの skip、lint 規則の無効化、cdk-nag の acknowledge は、理由をコードと PR に書いたときだけ
-- **生成物を直接編集しない**: `.claude/skills/`, `cdk.out/`, lockfile（更新は `uv` / `pnpm` で）
+- **生成物を直接編集しない**: `.claude/skills/`, `.codex/rules/`, `cdk.out/`, lockfile。止めるコマンドの正本は `.agents/policy.toml`
 - **Mac と Windows の両方で動かす**: パスは `pathlib` / `path`、改行は LF、シェル固有の構文に頼らない
 
 ## スタックの前提
