@@ -176,6 +176,13 @@ def steps() -> list[Step]:
             pass_files=True,
         ),
         Step(
+            name="zizmor",
+            tool="zizmor",
+            args=["--offline", "--no-progress", "--format", "plain", ".github"],
+            hint="GitHub Actions の指摘を直す（SHA 固定、permissions の最小化、persist-credentials: false など）。ADR-0013",
+            patterns=(".github/*",),
+        ),
+        Step(
             name="agents",
             tool="python",
             args=[str(ROOT / "scripts" / "agents_sync.py"), "--check"],

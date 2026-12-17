@@ -62,6 +62,7 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 | `mise run agents:sync` | `.agents/skills/` を `.claude/skills/` へ複製する |
 | `mise run skills:eval -- <名前>` | スキルを Claude Code / Codex で解かせ、合格率・トークン・時間を測る |
 | `mise run skills:usage` | スキルの利用回数と、使われていないスキル |
+| `mise run github:settings` | リポジトリ設定（セキュリティ機能・main のルールセット）を表示。`-- --apply` で人が適用 |
 | `mise run cdk -- <args>` | CDK CLI（例: `mise run cdk -- diff`） |
 | `mise run secrets:scan` | git の履歴に秘密情報がないか検査する |
 
@@ -103,10 +104,25 @@ git hook は `mise` と `.venv` が PATH にあるシェル（`mise activate` �
 | 置き場所 | 内容 |
 | --- | --- |
 | `.agents/skills/<名前>/` | スキルの正本（`SKILL.md` と `evals/evals.json`）。`spec` / `tdd` / `retro` / `adr-new` |
-| `.claude/settings.json` | permissions（秘密ファイル・デプロイ・force push の拒否）と hooks |
+| `.claude/settings.json` | permissions（秘密ファイル・デプロイ・force push の拒否。Bash の項目は policy.toml から生成）と hooks |
 | `.claude/agents/reviewer.md` | PR 前のレビュー用サブエージェント |
-| `.codex/config.toml` | Codex のサンドボックスと環境変数の方針。初回に trust が必要 |
+| `.codex/config.toml` | Codex の権限プロファイルと環境変数の方針。初回に trust が必要 |
+| `.agents/policy.toml` | エージェントに実行させないコマンドの正本。Claude と Codex の設定へ書き出す |
 | `.mcp.json` | MCP サーバーの定義（使うかは初回に承認。[ADR-0009](docs/adr/0009-mcp-vs-cli.md)） |
+
+## CI とセキュリティ
+
+PR と main への push で、3 OS の `bootstrap`（setup → doctor → check）、CodeQL、dependency-review が動きます。
+マージに必須なのは ubuntu と windows の `bootstrap` と CodeQL、dependency-review です。macOS はランナー不足で起動しないことがあるため、結果は見えますが必須にしていません（[ADR-0013](docs/adr/0013-ci-and-supply-chain-security.md)）。
+
+テンプレートから作ったリポジトリでは、最初に一度だけ次を行います。
+
+1. Settings → Advanced Security で **Dependency graph** を有効にする（API では切り替えられない。無効のままだと dependency-review が 403 で落ちる）
+2. `mise run github:settings -- --apply`（管理者が自分の gh で実行）
+3. [Renovate](https://github.com/apps/renovate) の GitHub App をリポジトリにインストールする
+4. `.github/CODEOWNERS` を自分のアカウントかチームに書き換える
+
+脆弱性の報告方法と対策の一覧は [SECURITY.md](SECURITY.md) にあります。
 
 ## 設計の考え方
 
@@ -148,8 +164,8 @@ git hook は `mise` と `.venv` が PATH にあるシェル（`mise activate` �
 | P1 | ツールチェーン（mise, uv, pnpm, `mise run setup` / `doctor`） | 完了 |
 | P2 | 環境変数と秘密情報（mise `[env]`, `.env`, AWS / Databricks プロファイル） | 完了 |
 | P3 | 品質ゲート（`mise run check:fast` / `check`, prek, gitleaks） | 完了 |
-| P4 | エージェント層（AGENTS.md, skills と eval, hooks, MCP 切替） | 進行中 |
-| P5 | ワークフローと CI/CD（research → spec → TDD → PR → retro） | 未着手 |
+| P4 | エージェント層（AGENTS.md, skills と eval, hooks, MCP 切替） | 完了（実走確認は手元で） |
+| P5 | ワークフローと CI/CD（P5-1: CI とセキュリティ / P5-2: 開発フロー） | 進行中 |
 | P6 | テンプレート化と配布（Template repository, Copier） | 未着手 |
 | P7 | 自律実行サンドボックス（Dev Container） | 未着手 |
 

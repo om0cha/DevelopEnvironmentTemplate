@@ -173,3 +173,67 @@ def test_codex_trust_detection(tmp_path: Path) -> None:
     assert not doctor.codex_trusted(trusted.replace("trusted", "untrusted"), project)
     assert not doctor.codex_trusted("", project)
     assert not doctor.codex_trusted("not = [toml", project)
+
+
+@pytest.mark.parametrize(
+    ("arn", "broad"),
+    [
+        ("arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_ReadOnlyAccess_0a1b/alice", False),
+        (
+            "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_AdministratorAccess_9f/alice",
+            True,
+        ),
+        ("arn:aws:sts::123456789012:assumed-role/PowerUser/bob", True),
+        ("arn:aws:iam::123456789012:root", True),
+    ],
+)
+def test_broad_role_detection(arn: str, broad: bool) -> None:
+    assert doctor.is_broad_role(arn) is broad
+
+
+# ---- agent policy ----
+
+policy = load("agent_policy")
+
+
+def test_policy_expands_alternatives() -> None:
+    rule = policy.Rule(["git", "push", ["--force", "-f"]], "forbidden", "")
+    assert rule.commands() == [["git", "push", "--force"], ["git", "push", "-f"]]
+
+
+def test_policy_renders_both_harnesses() -> None:
+    p = policy.Policy(
+        [policy.Rule(["cdk", ["deploy", "destroy"]], "forbidden", "CI で行う")],
+        ["Bash(aws * delete-*)"],
+    )
+    entries = policy.claude_entries(p)
+    assert "Bash(cdk deploy *)" in entries["deny"]
+    assert "Bash(aws * delete-*)" in entries["deny"]
+    settings = policy.merged_settings({"permissions": {"deny": ["Read(./.env)", "Bash(old)"]}}, p)
+    assert "Read(./.env)" in settings["permissions"]["deny"]
+    assert "Bash(old)" not in settings["permissions"]["deny"]
+    rules = policy.render_codex(p)
+    assert 'pattern = ["cdk", ["deploy", "destroy"]]' in rules
+    assert 'decision = "forbidden"' in rules
+
+
+def test_repository_policy_is_in_sync() -> None:
+    assert policy.problems() == []
+
+
+# ---- github:settings ----
+
+gh_settings = load("github_settings")
+
+
+def test_ruleset_requires_checks_but_not_macos() -> None:
+    rules = {r["type"]: r for r in gh_settings.ruleset()["rules"]}
+    checks = [
+        c["context"]
+        for c in rules["required_status_checks"]["parameters"]["required_status_checks"]
+    ]
+    assert "bootstrap (ubuntu-latest)" in checks
+    assert "bootstrap (windows-latest)" in checks
+    assert not any("macos" in c for c in checks)
+    assert rules["pull_request"]["parameters"]["allowed_merge_methods"] == ["squash"]
+    assert "non_fast_forward" in rules

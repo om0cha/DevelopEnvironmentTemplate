@@ -1,13 +1,28 @@
 # Codex のプロジェクト設定。プロジェクトを trust したときだけ読み込まれる（`mise run doctor` が確認する）。
 # 規約の正本は AGENTS.md（ADR-0006）。ここには Codex の実行方針だけを書く。
+# 止めるコマンドは .codex/rules/default.rules（生成物。正本は .agents/policy.toml、ADR-0013）。
 
-# 承認: 必要なときだけ人に確認する。サンドボックス: 作業ツリー内だけ書き込める
+# 承認: 必要なときだけ人に確認する
 approval_policy = "on-request"
-sandbox_mode = "workspace-write"
 
-[sandbox_workspace_write]
-# 依存の取得（uv / pnpm）は人が `mise run setup` で行う。エージェントの通信は既定で止める
-network_access = false
+# 権限はプロファイルで定義する。sandbox_mode を併用するとプロファイルが無視されるので書かない
+default_permissions = "template-dev"
+
+[permissions.template-dev]
+description = "作業ツリーに書き込めるが、秘密ファイルは読めず、通信もしない"
+extends = ":workspace"
+
+[permissions.template-dev.filesystem.":workspace_roots"]
+"." = "write"
+# 秘密の値を置くファイル（ADR-0010）。雛形の *.example は読める
+"**/.env" = "deny"
+"**/.env.local" = "deny"
+"**/.env.*.local" = "deny"
+"**/mise.local.toml" = "deny"
+
+[permissions.template-dev.network]
+# 依存の取得（uv / pnpm）は人が `mise run setup` で行う
+enabled = false
 
 # mise が注入した環境変数は渡すが、秘密らしい名前のものは渡さない（ADR-0010）
 [shell_environment_policy]

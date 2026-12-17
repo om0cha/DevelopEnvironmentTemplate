@@ -1,0 +1,78 @@
+# 生成物。正本は .agents/policy.toml（`mise run agents:sync` で作り直す。直接編集しない）
+
+prefix_rule(
+    pattern = ["git", "push", ["--force", "-f", "--force-with-lease"]],
+    decision = "forbidden",
+    justification = "force push は履歴を壊す。必要なら人が行う",
+    match = ["git push --force"],
+)
+
+prefix_rule(
+    pattern = ["git", "push", "origin", "main"],
+    decision = "forbidden",
+    justification = "main へは PR でだけ入れる",
+    match = ["git push origin main"],
+)
+
+prefix_rule(
+    pattern = ["cdk", ["deploy", "destroy"]],
+    decision = "forbidden",
+    justification = "デプロイと削除は CI か人が行う（cdk synth / diff は可）",
+    match = ["cdk deploy"],
+)
+
+prefix_rule(
+    pattern = ["npx", "cdk", ["deploy", "destroy"]],
+    decision = "forbidden",
+    justification = "デプロイと削除は CI か人が行う（cdk synth / diff は可）",
+    match = ["npx cdk deploy"],
+)
+
+prefix_rule(
+    pattern = ["pnpm", "exec", "cdk", ["deploy", "destroy"]],
+    decision = "forbidden",
+    justification = "デプロイと削除は CI か人が行う（cdk synth / diff は可）",
+    match = ["pnpm exec cdk deploy"],
+)
+
+prefix_rule(
+    pattern = ["mise", "run", "cdk", "--", ["deploy", "destroy"]],
+    decision = "forbidden",
+    justification = "デプロイと削除は CI か人が行う（cdk synth / diff は可）",
+    match = ["mise run cdk -- deploy"],
+)
+
+prefix_rule(
+    pattern = ["aws", "cloudformation", ["deploy", "delete-stack", "execute-change-set"]],
+    decision = "forbidden",
+    justification = "CloudFormation の変更は CI か人が行う",
+    match = ["aws cloudformation deploy"],
+)
+
+prefix_rule(
+    pattern = ["aws", "s3", ["rm", "rb"]],
+    decision = "forbidden",
+    justification = "S3 のオブジェクトやバケットを消さない",
+    match = ["aws s3 rm"],
+)
+
+prefix_rule(
+    pattern = ["databricks", "bundle", ["deploy", "destroy", "run"]],
+    decision = "forbidden",
+    justification = "Databricks へのデプロイと実行は CI か人が行う",
+    match = ["databricks bundle deploy"],
+)
+
+prefix_rule(
+    pattern = ["mise", "run", "github:settings", "--", "--apply"],
+    decision = "forbidden",
+    justification = "リポジトリ設定は人が自分の権限で変える",
+    match = ["mise run github:settings -- --apply"],
+)
+
+prefix_rule(
+    pattern = ["aws", "sso", "login"],
+    decision = "prompt",
+    justification = "ブラウザでの認証が要る。人が行う",
+    match = ["aws sso login"],
+)

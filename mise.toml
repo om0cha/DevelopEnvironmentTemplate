@@ -110,7 +110,7 @@ run = [
 # ---- エージェント層（ADR-0006, ADR-0012） ----
 
 [tasks."agents:sync"]
-description = ".agents/skills/ を .claude/skills/ へ複製する（スキルを変えたら実行）"
+description = ".agents/skills/ を .claude/skills/ へ複製し、.agents/policy.toml を両ハーネスへ書き出す"
 run = "python scripts/agents_sync.py"
 
 [tasks."skills:eval"]
@@ -120,6 +120,12 @@ run = "python scripts/skills_eval.py"
 [tasks."skills:usage"]
 description = "スキルの利用回数を集計し、使われていないスキルを出す（棚卸し用）"
 run = "python scripts/agent_hooks.py usage-report"
+
+# ---- GitHub ----
+
+[tasks."github:settings"]
+description = "リポジトリ設定（セキュリティ機能・squash のみ・main のルールセット）を表示する。`-- --apply` で人が適用する"
+run = "python scripts/github_settings.py"
 
 # ---- AWS CDK ----
 

@@ -33,7 +33,7 @@ P4 では、両ハーネス（Claude Code / Codex）が同じ規約で動き、�
 | 強制 | `.claude/settings.json` の permissions | `.env` / `mise.local.toml` の読み書き、deploy / destroy / 削除系、force push を拒否 |
 | 強制 | hook `guard-secrets`（PreToolUse） | Bash 経由も含め、秘密ファイルに触れる操作を拒否する（permissions の二重化） |
 | 文脈 | hook `session-start` | ブランチ・未コミットの変更・進行中の exec-plan を最初に渡す |
-| 強制 | `.codex/config.toml` | `workspace-write` サンドボックス、通信なし、秘密らしい環境変数を渡さない |
+| 強制 | `.codex/config.toml` | 権限プロファイル（作業ツリーに書き込み可、秘密ファイルは deny、通信なし）、秘密らしい環境変数を渡さない（ADR-0013 で更新） |
 | 計測 | `mise run skills:eval` | evals.json のケースをヘッドレス実行し、judge が基準ごとに判定。合格率・トークン・時間を記録 |
 | 計測 | hook `log-skill` → `.logs/skill-usage.jsonl`, `mise run skills:usage` | 使われていないスキルを棚卸しの候補に出す |
 | 整合 | `mise run check` の `agents` | `.claude/skills/` が最新か、frontmatter と evals（`[critical]` 必須）が揃っているか、AGENTS.md の行数 |

@@ -1,10 +1,10 @@
 # clone 直後の手順（mise install → setup → doctor → check）が Mac / Windows / Linux で通ることを確かめる。
-# P1 の完了条件そのもの。品質ゲート全体の CI は P3 / P5 で ci.yml として追加する。
-# macOS（arm64）のホストランナーは容量不足で割り当てられず PR が止まることがあるため、
-# 当面は main への push と手動実行だけで 3 OS を確かめる（PR 時の CI は P3 / P5 で見直す）。
+# PR と main への push の両方で 3 OS を回す。macOS（arm64）のホストランナーは容量不足で
+# 起動しないことがあるため、ルールセットで必須にするのは ubuntu と windows だけにする（ADR-0013）。
 name: bootstrap
 
 on:
+  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
@@ -26,8 +26,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: mise run setup
       - run: mise run doctor
       - run: mise run check

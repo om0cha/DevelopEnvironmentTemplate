@@ -177,6 +177,24 @@ def check_secrets(report: Report) -> None:
         )
 
 
+# エージェントに渡すと危ない権限セット・ロールの名前（守りの本体は IAM。ADR-0013）
+BROAD_ROLE = re.compile(r"admin|poweruser|fullaccess|owner", re.IGNORECASE)
+
+
+def role_name(arn: str) -> str:
+    """`arn:aws:sts::123:assumed-role/AWSReservedSSO_ReadOnly_abc/user` → `AWSReservedSSO_ReadOnly_abc`。"""
+    parts = arn.split(":", 5)
+    resource = parts[5] if len(parts) == 6 else ""
+    kind, _, rest = resource.partition("/")
+    if kind == "assumed-role":
+        return rest.split("/", 1)[0]
+    return resource
+
+
+def is_broad_role(arn: str) -> bool:
+    return bool(BROAD_ROLE.search(role_name(arn))) or arn.endswith(":root")
+
+
 def check_profiles(report: Report) -> None:
     """AWS と Databricks のプロファイルがあるか。CI では使わないので検査しない。"""
     if IN_CI:
@@ -190,6 +208,15 @@ def check_profiles(report: Report) -> None:
             f"`aws configure sso --profile {aws_profile}` で作り、`aws sso login` する。"
             "別名を使うなら mise.local.toml の AWS_PROFILE を変える",
         )
+
+    if aws_profile and profiles is not None and aws_profile in profiles.splitlines():
+        arn = run("aws", "sts", "get-caller-identity", "--query", "Arn", "--output", "text")
+        if arn is not None and is_broad_role(arn):
+            report.warn(
+                f"AWS プロファイル `{aws_profile}` のロールが広い権限に見える（{role_name(arn)}）",
+                "エージェントが使うプロファイルは ReadOnly の権限セットか dev アカウントに限る。"
+                "デプロイは CI の OIDC ロールが行う（ADR-0013）",
+            )
 
     dbx_profile = os.environ.get("DATABRICKS_CONFIG_PROFILE")
     cfg_path = Path(os.environ.get("DATABRICKS_CONFIG_FILE", Path.home() / ".databrickscfg"))
