@@ -1,0 +1,60 @@
+# mise.toml で入れるツール（uv / pnpm / AWS CLI / gh など）の脆弱性と古さを確かめる（ADR-0014）。
+# Dependabot はこれらを見ないため、mise audit（OSV.dev を引く）で補う。
+# - PR と main: 修正版がある脆弱性が見つかったら失敗する（scripts/tools_audit.py）。全件を Security タブ（code scanning）にも出す
+# - 毎月 1 日: コードを変えていなくても新しい CVE は出るので、もう一度検査する。古いツールの一覧を Issue にまとめる
+name: mise-audit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 0 1 * *" # 毎月 1 日 9:00（日本時間）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - name: mise audit（SARIF）
+        # 脆弱性が見つかると終了コード 1。アップロードを先に済ませ、合否は次の手順で出す
+        run: mise audit --format sarif > mise-audit.sarif || test -s mise-audit.sarif
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: mise-audit.sarif
+          category: mise-audit
+      - name: 修正版がある脆弱性があれば失敗する
+        run: mise x -- python scripts/tools_audit.py
+
+  outdated:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - name: 古いツールを Issue にまとめる
+        run: mise x -- python scripts/tools_outdated.py --issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

@@ -63,6 +63,7 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 | `mise run skills:eval -- <名前>` | スキルを Claude Code / Codex で解かせ、合格率・トークン・時間を測る |
 | `mise run skills:usage` | スキルの利用回数と、使われていないスキル |
 | `mise run github:settings` | リポジトリ設定（セキュリティ機能・main のルールセット）を表示。`-- --apply` で人が適用 |
+| `mise run tools:audit` / `tools:outdated` | mise のツールの脆弱性（OSV.dev）/ 新しい版を確かめる |
 | `mise run cdk -- <args>` | CDK CLI（例: `mise run cdk -- diff`） |
 | `mise run secrets:scan` | git の履歴に秘密情報がないか検査する |
 
@@ -112,15 +113,17 @@ git hook は `mise` と `.venv` が PATH にあるシェル（`mise activate` �
 
 ## CI とセキュリティ
 
-PR と main への push で、3 OS の `bootstrap`（setup → doctor → check）、CodeQL、dependency-review が動きます。
+PR と main への push で、3 OS の `bootstrap`（setup → doctor → check）、CodeQL、dependency-review、`mise-audit` が動きます。
 マージに必須なのは ubuntu と windows の `bootstrap` と CodeQL、dependency-review です。macOS はランナー不足で起動しないことがあるため、結果は見えますが必須にしていません（[ADR-0013](docs/adr/0013-ci-and-supply-chain-security.md)）。
 
 テンプレートから作ったリポジトリでは、最初に一度だけ次を行います。
 
 1. Settings → Advanced Security で **Dependency graph** を有効にする（API では切り替えられない。無効のままだと dependency-review が 403 で落ちる）
 2. `mise run github:settings -- --apply`（管理者が自分の gh で実行）
-3. [Renovate](https://github.com/apps/renovate) の GitHub App をリポジトリにインストールする
-4. `.github/CODEOWNERS` を自分のアカウントかチームに書き換える
+3. `.github/CODEOWNERS` を自分のアカウントかチームに書き換える
+
+依存の更新は Dependabot が行います。脆弱性の修正はすぐに、版の更新は月 1 回まとめて PR が来ます。
+Dependabot が見ない `mise.toml` のツールは、`mise audit` で脆弱性を検査し（PR と毎月 1 日）、新しい版があれば毎月 Issue で知らせます（[ADR-0014](docs/adr/0014-dependency-updates-dependabot-and-mise-audit.md)）。
 
 脆弱性の報告方法と対策の一覧は [SECURITY.md](SECURITY.md) にあります。
 
