@@ -1,0 +1,74 @@
+# エージェントに実行させないコマンドの一覧（正本）。ADR-0013。
+# `mise run agents:sync` が Claude Code の permissions.deny（.claude/settings.json）と
+# Codex の rules（.codex/rules/default.rules）へ書き出し、`mise run check` が両方の一致を確かめる。
+#
+# ここはあくまで補助の守り。守りの本体は IAM（エージェント用プロファイルは ReadOnly か dev 限定、
+# デプロイは CI の OIDC ロールだけ）に置く。`aws s3 rm` や boto3 経由の操作はコマンドの型では止めきれない。
+#
+# pattern: コマンドの先頭からの並び。要素を配列にすると「どれか」の意味（Codex の prefix_rule と同じ）
+# decision: "forbidden"（常に拒否）か "prompt"（人の確認が要る）
+
+[[rule]]
+pattern = ["git", "push", ["--force", "-f", "--force-with-lease"]]
+decision = "forbidden"
+justification = "force push は履歴を壊す。必要なら人が行う"
+
+[[rule]]
+pattern = ["git", "push", "origin", "main"]
+decision = "forbidden"
+justification = "main へは PR でだけ入れる"
+
+[[rule]]
+pattern = ["cdk", ["deploy", "destroy"]]
+decision = "forbidden"
+justification = "デプロイと削除は CI か人が行う（cdk synth / diff は可）"
+
+[[rule]]
+pattern = ["npx", "cdk", ["deploy", "destroy"]]
+decision = "forbidden"
+justification = "デプロイと削除は CI か人が行う（cdk synth / diff は可）"
+
+[[rule]]
+pattern = ["pnpm", "exec", "cdk", ["deploy", "destroy"]]
+decision = "forbidden"
+justification = "デプロイと削除は CI か人が行う（cdk synth / diff は可）"
+
+[[rule]]
+pattern = ["mise", "run", "cdk", "--", ["deploy", "destroy"]]
+decision = "forbidden"
+justification = "デプロイと削除は CI か人が行う（cdk synth / diff は可）"
+
+[[rule]]
+pattern = ["aws", "cloudformation", ["deploy", "delete-stack", "execute-change-set"]]
+decision = "forbidden"
+justification = "CloudFormation の変更は CI か人が行う"
+
+[[rule]]
+pattern = ["aws", "s3", ["rm", "rb"]]
+decision = "forbidden"
+justification = "S3 のオブジェクトやバケットを消さない"
+
+[[rule]]
+pattern = ["databricks", "bundle", ["deploy", "destroy", "run"]]
+decision = "forbidden"
+justification = "Databricks へのデプロイと実行は CI か人が行う"
+
+[[rule]]
+pattern = ["mise", "run", "github:settings", "--", "--apply"]
+decision = "forbidden"
+justification = "リポジトリ設定は人が自分の権限で変える"
+
+[[rule]]
+pattern = ["aws", "sso", "login"]
+decision = "prompt"
+justification = "ブラウザでの認証が要る。人が行う"
+
+# Codex の prefix_rule では表せない（途中にワイルドカードがある）ので Claude Code だけに入れる型
+[claude_only]
+deny = [
+  "Bash(*cdk deploy*)",
+  "Bash(*cdk destroy*)",
+  "Bash(aws * delete-*)",
+  "Bash(aws * terminate-*)",
+  "Bash(databricks * delete*)",
+]

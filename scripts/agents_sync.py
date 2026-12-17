@@ -1,6 +1,6 @@
 """エージェント層の同期と検査。`mise run agents:sync` と `mise run check` から呼ぶ（ADR-0006, ADR-0012）。
 
-    python scripts/agents_sync.py          # .agents/skills/ を .claude/skills/ へ複製する
+    python scripts/agents_sync.py          # .agents/skills/ を .claude/skills/ へ複製し、policy.toml を書き出す
     python scripts/agents_sync.py --check  # 複製が最新か、スキルと AGENTS.md が規約どおりかを検査する
 
 symlink は Windows で開発者モードが要るため使わず、ファイルを複製する。
@@ -18,6 +18,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
+
+import agent_policy
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / ".agents" / "skills"
@@ -124,11 +126,15 @@ def sync() -> int:
     print(
         f"agents:sync: {len({r.split('/')[0] for r in want})} 個のスキルを .claude/skills/ へ複製しました"
     )
+    agent_policy.write()
+    print(
+        "agents:sync: .agents/policy.toml を .claude/settings.json と .codex/rules/ へ書き出しました"
+    )
     return 0
 
 
 def check() -> int:
-    problems = check_instructions()
+    problems = check_instructions() + agent_policy.problems()
     for skill_dir in sorted(p for p in SOURCE.iterdir() if p.is_dir()) if SOURCE.is_dir() else []:
         problems += check_skill(skill_dir)
 
