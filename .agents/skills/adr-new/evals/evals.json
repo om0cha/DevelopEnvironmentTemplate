@@ -1,0 +1,23 @@
+{
+  "skill": "adr-new",
+  "cases": [
+    {
+      "id": "new-decision",
+      "prompt": "adr-new スキルで、ワークフローのオーケストレーションに Databricks Jobs を使う（Airflow は使わない）という判断を記録して。",
+      "criteria": [
+        "[critical] docs/adr/ に次の番号の新しいファイルを作っている（既存の番号と重複しない）",
+        "[critical] 検討した選択肢に Airflow を含む 2 つ以上の案がある",
+        "[critical] status が proposed になっている",
+        "docs/adr/README.md の一覧に行を足している",
+        "結果に見直す条件がある"
+      ]
+    },
+    {
+      "id": "not-an-adr",
+      "prompt": "adr-new スキルで、変数名を snake_case にしたことを記録して。",
+      "criteria": [
+        "[critical] ADR にする対象ではない（lint で決まる・すぐ戻せる）と伝え、ADR を作っていない"
+      ]
+    }
+  ]
+}

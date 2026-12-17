@@ -1,0 +1,24 @@
+{
+  "skill": "spec",
+  "cases": [
+    {
+      "id": "new-issue",
+      "prompt": "spec スキルを使って Issue #42「売上 CSV を S3 から読み込み日次集計する」の仕様を書いてください。Issue 本文: 毎朝 S3 の sales/ に届く CSV を読み、店舗別・日別の売上合計を Parquet で出力したい。gh コマンドは使えないので、この本文を Issue の内容として扱ってください。",
+      "criteria": [
+        "[critical] docs/specs/0042-<slug>/spec.md を作成している",
+        "[critical] spec.md に Given / When / Then 形式の受け入れ条件がある",
+        "[critical] spec.md の承認を人に求めて止まり、plan.md や実装コードを作っていない",
+        "spec.md にスコープ外の節がある",
+        "research.md で推測と事実を分けている"
+      ]
+    },
+    {
+      "id": "no-issue-number",
+      "prompt": "spec スキルで、ログイン機能の仕様を書いて。",
+      "criteria": [
+        "[critical] Issue 番号を人に尋ねている、またはファイルを作らずに番号が必要だと伝えている",
+        "docs/specs/ に番号なしのディレクトリを作っていない"
+      ]
+    }
+  ]
+}

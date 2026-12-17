@@ -59,6 +59,9 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 | `mise run check:fast` | 変更ファイルに関係する軽い検査だけ（数秒）。コミット前に自動で走る |
 | `mise run fmt` | 自動で直せる指摘を直す（整形・import 順など） |
 | `mise run test` | テストだけ（Python と CDK） |
+| `mise run agents:sync` | `.agents/skills/` を `.claude/skills/` へ複製する |
+| `mise run skills:eval -- <名前>` | スキルを Claude Code / Codex で解かせ、合格率・トークン・時間を測る |
+| `mise run skills:usage` | スキルの利用回数と、使われていないスキル |
 | `mise run cdk -- <args>` | CDK CLI（例: `mise run cdk -- diff`） |
 | `mise run secrets:scan` | git の履歴に秘密情報がないか検査する |
 
@@ -91,6 +94,19 @@ AWS の長期アクセスキーは使いません。`aws sso login` で短命の
 
 コミット前には prek（pre-commit 互換の git hook）が `check:fast` を実行します。
 git hook は `mise` と `.venv` が PATH にあるシェル（`mise activate` 済み）で動きます。
+
+## エージェント
+
+規約の正本は [AGENTS.md](AGENTS.md) です。Claude Code は [CLAUDE.md](CLAUDE.md) から import し、Codex は直接読みます。
+守らせたいことは permissions・hook・検査で強制し、スキルは評価と利用ログで棚卸しします（[ADR-0012](docs/adr/0012-agent-layer.md)）。
+
+| 置き場所 | 内容 |
+| --- | --- |
+| `.agents/skills/<名前>/` | スキルの正本（`SKILL.md` と `evals/evals.json`）。`spec` / `tdd` / `retro` / `adr-new` |
+| `.claude/settings.json` | permissions（秘密ファイル・デプロイ・force push の拒否）と hooks |
+| `.claude/agents/reviewer.md` | PR 前のレビュー用サブエージェント |
+| `.codex/config.toml` | Codex のサンドボックスと環境変数の方針。初回に trust が必要 |
+| `.mcp.json` | MCP サーバーの定義（使うかは初回に承認。[ADR-0009](docs/adr/0009-mcp-vs-cli.md)） |
 
 ## 設計の考え方
 
@@ -131,8 +147,8 @@ git hook は `mise` と `.venv` が PATH にあるシェル（`mise activate` �
 | P0 | 骨格と規約（本 README, git / editor 設定, docs 構造, ADR） | 完了 |
 | P1 | ツールチェーン（mise, uv, pnpm, `mise run setup` / `doctor`） | 完了 |
 | P2 | 環境変数と秘密情報（mise `[env]`, `.env`, AWS / Databricks プロファイル） | 完了 |
-| P3 | 品質ゲート（`mise run check:fast` / `check`, prek, gitleaks） | 進行中 |
-| P4 | エージェント層（AGENTS.md, skills と eval, hooks, MCP 切替） | 未着手 |
+| P3 | 品質ゲート（`mise run check:fast` / `check`, prek, gitleaks） | 完了 |
+| P4 | エージェント層（AGENTS.md, skills と eval, hooks, MCP 切替） | 進行中 |
 | P5 | ワークフローと CI/CD（research → spec → TDD → PR → retro） | 未着手 |
 | P6 | テンプレート化と配布（Template repository, Copier） | 未着手 |
 | P7 | 自律実行サンドボックス（Dev Container） | 未着手 |

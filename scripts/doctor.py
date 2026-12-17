@@ -204,6 +204,41 @@ def check_profiles(report: Report) -> None:
             )
 
 
+def codex_trusted(config_text: str, project: Path) -> bool:
+    """~/.codex/config.toml の [projects."<パス>"] に trust_level = "trusted" があるか。"""
+    try:
+        data = tomllib.loads(config_text)
+    except tomllib.TOMLDecodeError:
+        return False
+    projects = data.get("projects", {})
+    if not isinstance(projects, dict):
+        return False
+    want = os.path.normcase(str(project.resolve()))
+    for path, cfg in projects.items():  # pyright: ignore[reportUnknownVariableType]
+        if not isinstance(cfg, dict) or cfg.get("trust_level") != "trusted":  # pyright: ignore[reportUnknownMemberType]
+            continue
+        if os.path.normcase(str(Path(str(path)).expanduser().resolve())) == want:  # pyright: ignore[reportUnknownArgumentType]
+            return True
+    return False
+
+
+def check_agents(report: Report) -> None:
+    """エージェントのハーネスがこのリポジトリの設定を読める状態か。CI では検査しない。"""
+    if IN_CI:
+        return
+    if shutil.which("codex"):
+        home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
+        cfg = home / "config.toml"
+        text = cfg.read_text(encoding="utf-8") if cfg.is_file() else ""
+        if not codex_trusted(text, ROOT):
+            report.warn(
+                "Codex がこのリポジトリを trust していない（.codex/config.toml と hooks が無視される）",
+                "リポジトリで `codex` を起動し、trust の確認に同意する",
+            )
+    if not (ROOT / ".git" / "hooks" / "pre-commit").is_file():
+        report.warn("git hook（prek）が入っていない", "`mise run setup`")
+
+
 def main() -> int:
     # Windows の既定コードページでも日本語を出せるようにする
     stdout: object = sys.stdout
@@ -216,6 +251,7 @@ def main() -> int:
     check_git(report)
     check_secrets(report)
     check_profiles(report)
+    check_agents(report)
 
     for item in report.warnings:
         print(f"[warn]  {item}")

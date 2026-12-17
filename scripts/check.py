@@ -176,6 +176,13 @@ def steps() -> list[Step]:
             pass_files=True,
         ),
         Step(
+            name="agents",
+            tool="python",
+            args=[str(ROOT / "scripts" / "agents_sync.py"), "--check"],
+            hint="`mise run agents:sync` で .claude/skills/ を更新する。スキルの規約は ADR-0012",
+            patterns=("AGENTS.md", "CLAUDE.md", ".agents/*", ".claude/*"),
+        ),
+        Step(
             name="gitleaks",
             tool="gitleaks",
             args=["git", "--redact", "--verbose", "--no-banner", "--log-level", "warn"],

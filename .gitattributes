@@ -20,3 +20,6 @@
 # lockfile は差分表示を抑える（レビュー時のノイズ削減）
 uv.lock         linguist-generated=true -diff
 pnpm-lock.yaml  linguist-generated=true -diff
+
+# .agents/skills/ から複製した生成物（mise run agents:sync。直接編集しない）
+.claude/skills/** linguist-generated=true

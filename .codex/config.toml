@@ -1,0 +1,28 @@
+# Codex のプロジェクト設定。プロジェクトを trust したときだけ読み込まれる（`mise run doctor` が確認する）。
+# 規約の正本は AGENTS.md（ADR-0006）。ここには Codex の実行方針だけを書く。
+
+# 承認: 必要なときだけ人に確認する。サンドボックス: 作業ツリー内だけ書き込める
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+# 依存の取得（uv / pnpm）は人が `mise run setup` で行う。エージェントの通信は既定で止める
+network_access = false
+
+# mise が注入した環境変数は渡すが、秘密らしい名前のものは渡さない（ADR-0010）
+[shell_environment_policy]
+inherit = "all"
+
+[shell_environment_policy.filters]
+"*_TOKEN" = "exclude"
+"*_SECRET*" = "exclude"
+"*_PASSWORD*" = "exclude"
+"*_API_KEY" = "exclude"
+"*_CLIENT_SECRET" = "exclude"
+"AWS_ACCESS_KEY_ID" = "exclude"
+
+# MCP サーバー（ADR-0009）。既定は無効。使うときは個人の ~/.codex/config.toml か
+# `codex -c mcp_servers.aws-knowledge.enabled=true` で有効にする
+[mcp_servers.aws-knowledge]
+url = "https://knowledge-mcp.global.api.aws"
+enabled = false
