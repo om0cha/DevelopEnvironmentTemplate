@@ -9,3 +9,10 @@ minimumReleaseAge: 1440
 # インストール時のビルドスクリプト実行は明示的に許可したものだけにする
 allowBuilds:
   esbuild: true
+
+# 推移的な依存の版を上書きする。上流が直したら消す
+overrides:
+  # markdownlint → micromark-extension-math@3.1.0 が katex ^0.16 を要求するが、
+  # 0.16 系には GHSA（prototype pollution で trust 制限を回避できる）があり、修正は 0.18.2 から。
+  # markdownlint は数式の構文解析だけを使い katex で描画しないので、上げても挙動は変わらない
+  katex: ^0.18.2
