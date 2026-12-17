@@ -32,7 +32,7 @@ P1〜P4 では、macOS のホストランナーが起動しないことがある
 | --- | --- |
 | CI | `bootstrap.yml` を PR・main・手動で 3 OS 実行。必須チェックは `scripts/github_settings.py` のルールセットで定義 |
 | Actions | commit SHA で固定（タグはコメント）、`permissions: contents: read`、`persist-credentials: false`。`zizmor --offline` を `mise run check` に入れる |
-| 依存の更新 | Renovate（`renovate.json`）。公開から 1 日以上の版だけ、minor / patch はまとめ、major は Dependency Dashboard で承認してから。Python は 3.12 に留める |
+| 依存の更新 | **ADR-0014 で Dependabot に置き換え。** 当初は Renovate（`renovate.json`）。公開から 1 日以上の版だけ、minor / patch はまとめ、major は Dependency Dashboard で承認してから。Python は 3.12 に留める |
 | 依存の脆弱性 | Dependabot alerts / security updates、PR ごとの `dependency-review`（high 以上で失敗） |
 | コードの脆弱性 | CodeQL（python / javascript-typescript / actions）を PR・main・週 1 回 |
 | 秘密情報 | secret scanning と push protection（コミット前の gitleaks は ADR-0011） |
@@ -45,7 +45,7 @@ P1〜P4 では、macOS のホストランナーが起動しないことがある
 
 - 良い点: 問題が PR で見つかる。macOS が起動しなくてもマージは止まらない。止めるコマンドの一覧が 1 か所になった
 - 悪い点: macOS 固有の失敗は「必須でない赤」として見落としうる。リポジトリ設定は人の操作が 1 回要る。
-  Renovate は GitHub App のインストールが要る
+  Renovate は GitHub App のインストールが要る（ADR-0014 で Dependabot に変更）
 - 見直す条件: macOS のランナーが安定したら必須チェックに加える。ハーネスが共通の権限設定を持ったら policy.toml の書き出しをやめる
 
 ## 参考（2026-12-17 確認）

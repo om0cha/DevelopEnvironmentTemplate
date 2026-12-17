@@ -11,7 +11,8 @@
 | 対策 | 仕組み |
 | --- | --- |
 | 秘密情報をコミットしない | `.gitignore`、コミット前の gitleaks（prek）、`mise run check` での履歴の検査、GitHub の push protection |
-| 依存の脆弱性 | Dependabot alerts / security updates、PR ごとの dependency-review、Renovate による定期更新（公開から 1 日以上の版だけ） |
+| 依存の脆弱性 | Dependabot alerts / security updates（即時）、PR ごとの dependency-review、Dependabot による月 1 回の版の更新（公開から 7 日以上の版だけ） |
+| ツールの脆弱性 | `mise audit`（OSV.dev）を PR と毎月 1 日に実行し、結果を Security タブに出す |
 | コードの脆弱性 | CodeQL（Python, TypeScript, GitHub Actions） |
 | CI の改ざん | Actions は commit SHA で固定し、workflow の権限は最小（`contents: read`）。zizmor で検査 |
 | AWS の設定 | cdk-nag（AwsSolutions）と cfn-lint。長期のアクセスキーは使わない（ADR-0010） |

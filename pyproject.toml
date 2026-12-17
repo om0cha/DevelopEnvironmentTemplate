@@ -54,6 +54,8 @@ ignore = ["E501", "RUF001", "RUF002", "RUF003"]
 
 [tool.pyright]
 include = ["src", "tests", "scripts"]
+# tests から scripts/ のモジュールを import する（pytest の pythonpath と同じ）
+extraPaths = ["src", "scripts"]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"
 venvPath = "."
