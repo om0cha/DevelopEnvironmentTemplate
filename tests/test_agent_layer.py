@@ -245,3 +245,11 @@ def test_pre_commit_hook_follows_hooks_path(tmp_path: Path) -> None:
     assert doctor.pre_commit_hook(tmp_path) == tmp_path / ".git" / "hooks" / "pre-commit"
     subprocess.run(["git", "-C", str(tmp_path), "config", "core.hooksPath", "custom"], check=True)
     assert doctor.pre_commit_hook(tmp_path) == tmp_path / "custom" / "pre-commit"
+
+
+def test_pre_commit_installed_accepts_config_hooks(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    assert not doctor.pre_commit_installed(tmp_path)
+    git = ["git", "-C", str(tmp_path), "config"]
+    subprocess.run([*git, "hook.prek-pre-commit.event", "pre-commit"], check=True)
+    assert doctor.pre_commit_installed(tmp_path)

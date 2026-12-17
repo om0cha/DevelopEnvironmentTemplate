@@ -262,8 +262,20 @@ def check_agents(report: Report) -> None:
                 "Codex がこのリポジトリを trust していない（.codex/config.toml と hooks が無視される）",
                 "リポジトリで `codex` を起動し、trust の確認に同意する",
             )
-    if not pre_commit_hook().is_file():
+    if not pre_commit_installed():
         report.warn("git hook（prek）が入っていない", "`mise run setup`")
+
+
+def pre_commit_installed(root: Path = ROOT) -> bool:
+    """prek の pre-commit hook が入っているか。
+
+    Git 2.54 以降の prek は hook を git config（`hook.<名前>.event = pre-commit`）に登録し、
+    `.git/hooks/` にファイルを作らない。古い Git ではファイル（shim）を置く。両方を見る。
+    """
+    events = run("git", "-C", str(root), "config", "--get-regexp", r"^hook\..*\.event$")
+    if events and any(line.split()[-1] == "pre-commit" for line in events.splitlines()):
+        return True
+    return pre_commit_hook(root).is_file()
 
 
 def pre_commit_hook(root: Path = ROOT) -> Path:
