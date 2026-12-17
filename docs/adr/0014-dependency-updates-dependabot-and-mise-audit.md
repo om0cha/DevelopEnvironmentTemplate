@@ -40,7 +40,7 @@ ADR-0013 では版の更新に Renovate を選びました。ただし、利用�
 | --- | --- |
 | 依存の脆弱性（uv / pnpm / Actions） | Dependabot alerts と security updates。アラートが出た時点で個別に PR が来る。PR ごとの `dependency-review` は ADR-0013 のまま |
 | 依存の版の更新 | `.github/dependabot.yml`。月 1 回（日本時間 9:00）、minor / patch は 1 本にまとめ、major は依存ごとに別の PR。公開から 7 日（major は 14 日）たった版だけ（`cooldown`。7 日は zizmor の推奨値。security updates には効かない） |
-| mise のツールの脆弱性 | `mise audit`（OSV.dev を引く）を PR・main・毎月 1 日に実行する（`.github/workflows/mise-audit.yml`）。見つかると失敗し、結果を Security タブ（code scanning）にも出す |
+| mise のツールの脆弱性 | `mise audit`（OSV.dev を引く）を PR・main・毎月 1 日に実行する（`.github/workflows/mise-audit.yml`）。修正版がある脆弱性が見つかると失敗する（`scripts/tools_audit.py`）。修正版がないものは警告だけにし、全件を Security タブ（code scanning）に出す。`mise audit` 自体は修正版のない advisory でも失敗し、除外の仕組みもないため |
 | mise のツールの古さ | 毎月 1 日に `mise outdated --bump` の結果を 1 つの Issue にまとめる（`scripts/tools_outdated.py`）。版は人か PR で上げる。python は 3.12 に留める（ADR-0003） |
 
 `mise-audit` はルールセットの必須チェックにしない。OSV.dev が落ちると、関係のない PR まで止まるため。

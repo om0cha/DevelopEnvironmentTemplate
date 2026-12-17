@@ -1,6 +1,6 @@
 # mise.toml で入れるツール（uv / pnpm / AWS CLI / gh など）の脆弱性と古さを確かめる（ADR-0014）。
 # Dependabot はこれらを見ないため、mise audit（OSV.dev を引く）で補う。
-# - PR と main: 既知の脆弱性がある版を入れたら失敗する。結果は Security タブ（code scanning）にも出す
+# - PR と main: 修正版がある脆弱性が見つかったら失敗する（scripts/tools_audit.py）。全件を Security タブ（code scanning）にも出す
 # - 毎月 1 日: コードを変えていなくても新しい CVE は出るので、もう一度検査する。古いツールの一覧を Issue にまとめる
 name: mise-audit
 
@@ -38,8 +38,8 @@ jobs:
         with:
           sarif_file: mise-audit.sarif
           category: mise-audit
-      - name: mise audit
-        run: mise audit
+      - name: 修正版がある脆弱性があれば失敗する
+        run: mise x -- python scripts/tools_audit.py
 
   outdated:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

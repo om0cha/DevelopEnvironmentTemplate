@@ -124,8 +124,8 @@ run = "python scripts/agent_hooks.py usage-report"
 # ---- GitHub ----
 
 [tasks."tools:audit"]
-description = "mise のツールに既知の脆弱性がないかを OSV.dev で確かめる（見つかると失敗）"
-run = "mise audit --no-global"
+description = "mise のツールに既知の脆弱性がないかを OSV.dev で確かめる（修正版があるものが見つかると失敗）"
+run = "python scripts/tools_audit.py"
 
 [tasks."tools:outdated"]
 description = "mise のツールで新しい版が出ているものを表示する"
