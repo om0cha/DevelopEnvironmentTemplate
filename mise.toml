@@ -33,7 +33,8 @@ _.python.venv = { path = ".venv", create = false }
 _.file = { path = ".env", redact = true }
 
 # AWS: 認証はプロファイル（IAM Identity Center）。長期のアクセスキーは使わない
-AWS_PROFILE = "devenv-dev"
+# GitHub Actions では OIDC の一時的な認証情報（環境変数）を使うので、プロファイルを空にする（ADR-0016）
+AWS_PROFILE = "{% if get_env(name='GITHUB_ACTIONS', default='') != 'true' %}devenv-dev{% endif %}"
 AWS_REGION = "ap-northeast-1"
 # ページャで止まらないようにする（エージェントが対話待ちで固まるのを防ぐ）
 AWS_PAGER = ""

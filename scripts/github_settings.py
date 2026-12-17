@@ -1,4 +1,4 @@
-"""GitHub リポジトリの設定（セキュリティ機能・マージ方法・main のルールセット）をそろえる（ADR-0013）。
+"""GitHub リポジトリの設定（セキュリティ機能・マージ方法・main のルールセット・ラベル）をそろえる（ADR-0013）。
 
 `mise run github:settings` は、何を変えるかを表示するだけ。
 `mise run github:settings -- --apply` で、人が自分の gh の認証で適用する（リポジトリの管理者権限が要る）。
@@ -27,7 +27,20 @@ REQUIRED_CHECKS = [
     "codeql (python)",
     "codeql (javascript-typescript)",
     "codeql (actions)",
+    "pr-check",
 ]
+
+# deploy.yml が使う environment。main からの実行だけを許す（承認者は Settings → Environments で人が足す）
+DEPLOY_ENVIRONMENT = "dev"
+
+# Issue テンプレートと pr-check が使うラベル（名前: (色, 説明)）。既にあれば色と説明をそろえる
+LABELS: dict[str, tuple[str, str]] = {
+    "feature": ("1d76db", "機能・振る舞いの変更（spec を書く）"),
+    "bug": ("d73a4a", "期待と違う動き（再現するテストを先に書く）"),
+    "chore": ("cfd3d7", "小さな変更"),
+    "no-spec": ("fef2c0", "spec（docs/specs/）を省く小さな変更"),
+    "no-issue": ("fef2c0", "Issue のない PR（誤字修正など）。pr-check の Issue の検査を外す"),
+}
 
 REPO_SETTINGS: dict[str, Any] = {
     "allow_squash_merge": True,
@@ -130,6 +143,9 @@ def plan(repo: str) -> list[str]:
         f"ルールセット `{RULESET_NAME}`（既定ブランチ）: 削除と force push を禁止、PR 必須（squash のみ）"
     )
     lines += [f"  必須チェック: {c}" for c in REQUIRED_CHECKS]
+    lines.append(f"environment `{DEPLOY_ENVIRONMENT}`: main ブランチからのデプロイだけを許す")
+    lines.append("ラベル（なければ作り、あれば色と説明をそろえる）:")
+    lines += [f"  {name}: {desc}" for name, (_, desc) in LABELS.items()]
     return lines
 
 
@@ -143,6 +159,27 @@ def apply(repo: str) -> None:
         gh("-X", "PUT", f"repos/{repo}/rulesets/{same[0]['id']}", body=ruleset())
     else:
         gh("-X", "POST", f"repos/{repo}/rulesets", body=ruleset())
+    env_path = f"repos/{repo}/environments/{DEPLOY_ENVIRONMENT}"
+    policy = {"protected_branches": False, "custom_branch_policies": True}
+    gh("-X", "PUT", env_path, body={"deployment_branch_policy": policy})
+    branches = cast("dict[str, Any]", gh(f"{env_path}/deployment-branch-policies") or {}).get(
+        "branch_policies", []
+    )
+    if not any(b.get("name") == "main" for b in cast("list[dict[str, Any]]", branches)):
+        gh(
+            "-X",
+            "POST",
+            f"{env_path}/deployment-branch-policies",
+            body={"name": "main", "type": "branch"},
+        )
+    labels = cast("list[dict[str, Any]]", gh(f"repos/{repo}/labels?per_page=100") or [])
+    names = {str(label.get("name")) for label in labels}
+    for name, (color, desc) in LABELS.items():
+        body = {"color": color, "description": desc}
+        if name in names:
+            gh("-X", "PATCH", f"repos/{repo}/labels/{name}", body=body)
+        else:
+            gh("-X", "POST", f"repos/{repo}/labels", body={"name": name, **body})
 
 
 def main(argv: Sequence[str] | None = None) -> int:

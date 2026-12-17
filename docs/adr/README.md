@@ -37,3 +37,5 @@
 | [0012](0012-agent-layer.md) | エージェント層は「地図・仕組み・計測」の 3 つで組む | accepted |
 | [0013](0013-ci-and-supply-chain-security.md) | CI は PR で 3 OS を回し、守りの本体は IAM と GitHub の設定に置く | accepted（依存の更新は 0014） |
 | [0014](0014-dependency-updates-dependabot-and-mise-audit.md) | 依存の更新は Dependabot、mise のツールは mise audit で見る | accepted |
+| [0015](0015-dev-flow-templates-and-loops.md) | 作業の流れはテンプレートで形を決め、pr-check と Stop フックで守らせる | accepted |
+| [0016](0016-ci-agents-and-oidc-deploy.md) | CI のエージェントは呼ばれたときだけ動き、AWS へは OIDC のロールでだけ入る | accepted |

@@ -114,7 +114,7 @@ git hook は `mise` と `.venv` が PATH にあるシェル（`mise activate` �
 ## CI とセキュリティ
 
 PR と main への push で、3 OS の `bootstrap`（setup → doctor → check）、CodeQL、dependency-review、`mise-audit` が動きます。
-マージに必須なのは ubuntu と windows の `bootstrap` と CodeQL、dependency-review です。macOS はランナー不足で起動しないことがあるため、結果は見えますが必須にしていません（[ADR-0013](docs/adr/0013-ci-and-supply-chain-security.md)）。
+マージに必須なのは ubuntu と windows の `bootstrap`、CodeQL、dependency-review、`pr-check`（PR のタイトルと本文）です。macOS はランナー不足で起動しないことがあるため、結果は見えますが必須にしていません（[ADR-0013](docs/adr/0013-ci-and-supply-chain-security.md)）。
 
 テンプレートから作ったリポジトリでは、最初に一度だけ次を行います。
 
@@ -126,6 +126,23 @@ PR と main への push で、3 OS の `bootstrap`（setup → doctor → check�
 Dependabot が見ない `mise.toml` のツールは、`mise audit` で脆弱性を検査し（PR と毎月 1 日）、新しい版があれば毎月 Issue で知らせます（[ADR-0014](docs/adr/0014-dependency-updates-dependabot-and-mise-audit.md)）。
 
 脆弱性の報告方法と対策の一覧は [SECURITY.md](SECURITY.md) にあります。
+
+## PR から呼ぶエージェントとデプロイ
+
+どれも任意です。secret や variable を入れるまでは動かず、CI も失敗しません（[ADR-0016](docs/adr/0016-ci-agents-and-oidc-deploy.md)）。
+
+| 使いたいこと | 入れるもの | 使い方 |
+| --- | --- | --- |
+| PR / Issue から Claude に頼む | secret `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token`）か `ANTHROPIC_API_KEY` | コメントに `@claude 〇〇して` |
+| PR を Codex にレビューさせる | variable `CODEX_REVIEW=true`、secret `OPENAI_API_KEY` | PR を開くと自動でコメント |
+| PR に `cdk diff` を出す | 下の OIDC スタック、variable `AWS_DIFF_ROLE_ARN`、`AWS_REGION` | CDK を変える PR で自動 |
+| AWS にデプロイする | 下の OIDC スタック、environment `dev` の variable `AWS_DEPLOY_ROLE_ARN`、`AWS_REGION` | Actions → deploy → Run workflow（main のみ） |
+
+AWS を使う場合は、最初に人が一度だけ次を行います（エージェントにはデプロイさせません）。
+
+1. `infra/cdk/cdk.json` の `github:repository` を自分のリポジトリにする（アカウントに GitHub の OIDC プロバイダーが既にあれば `github:oidcProviderArn` も）
+2. `mise run cdk -- bootstrap` と `mise run cdk -- deploy GitHubOidcStack`（管理者のプロファイルで）
+3. 出力された 2 つのロールの ARN を、上の variable に登録する
 
 ## 設計の考え方
 
@@ -168,7 +185,7 @@ Dependabot が見ない `mise.toml` のツールは、`mise audit` で脆弱性�
 | P2 | 環境変数と秘密情報（mise `[env]`, `.env`, AWS / Databricks プロファイル） | 完了 |
 | P3 | 品質ゲート（`mise run check:fast` / `check`, prek, gitleaks） | 完了 |
 | P4 | エージェント層（AGENTS.md, skills と eval, hooks, MCP 切替） | 完了（実走確認は手元で） |
-| P5 | ワークフローと CI/CD（P5-1: CI とセキュリティ / P5-2: 開発フロー） | 進行中 |
+| P5 | ワークフローと CI/CD（P5-1: CI とセキュリティ / P5-2: 開発フロー） | 進行中（P5-1 完了） |
 | P6 | テンプレート化と配布（Template repository, Copier） | 未着手 |
 | P7 | 自律実行サンドボックス（Dev Container） | 未着手 |
 

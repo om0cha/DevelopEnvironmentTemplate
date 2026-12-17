@@ -22,11 +22,11 @@
 ## 作業の流れ
 
 1. **チケット**: GitHub Issue が入口。Issue 番号のない作業は始めない（誤字修正を除く）
-2. **調査**: `docs/specs/<Issue番号4桁>-<slug>/research.md` に既存コード・制約を書く
+2. **調査**: `docs/specs/_template/` を `docs/specs/<Issue番号4桁>-<slug>/` に複製し、`research.md` に既存コード・制約を書く
 3. **仕様**: 同じ場所の `spec.md` に受け入れ条件（Given / When / Then）。**人の承認を待つ**
 4. **計画**: `plan.md` と `tasks.md`（テストリスト）
 5. **テスト駆動**: `tasks.md` のテストを 1 つ選び、失敗するテストを書いてから実装する
-6. **PR**: タイトルは Conventional Commits。本文に意図・変更・テスト・`Closes #<番号>`
+6. **PR**: タイトルは Conventional Commits。本文はテンプレートの節（意図・変更・テスト・振り返り）と `Closes #<番号>`。`pr-check` が確かめる
 7. **振り返り**: 手戻りや誤りがあれば `retro` スキルで仕組みに落とす（下の「学習ループ」）
 
 小さな変更（誤字・依存更新）は Issue に `no-spec` ラベルを付け、2〜4 を省けます。

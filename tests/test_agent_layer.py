@@ -253,3 +253,35 @@ def test_pre_commit_installed_accepts_config_hooks(tmp_path: Path) -> None:
     git = ["git", "-C", str(tmp_path), "config"]
     subprocess.run([*git, "hook.prek-pre-commit.event", "pre-commit"], check=True)
     assert doctor.pre_commit_installed(tmp_path)
+
+
+def test_labels_cover_issue_templates_and_pr_check() -> None:
+    root = SCRIPTS.parent / ".github" / "ISSUE_TEMPLATE"
+    used = set[str]()
+    for form in root.glob("*.yml"):
+        for line in form.read_text(encoding="utf-8").splitlines():
+            if line.startswith("labels:"):
+                used |= {x.strip() for x in line.split("[", 1)[1].rstrip("]").split(",")}
+    assert used <= set(gh_settings.LABELS)
+    assert "no-issue" in gh_settings.LABELS
+    assert "pr-check" in gh_settings.REQUIRED_CHECKS
+
+
+def test_stop_decision_retries_up_to_three_times() -> None:
+    assert hooks.stop_decision(True, "", 2) == (None, 0)
+    attempts = 0
+    for n in range(1, hooks.MAX_STOP_RETRIES + 1):
+        decision, attempts = hooks.stop_decision(False, "✗ ruff-lint", attempts)
+        assert decision is not None and decision["decision"] == "block"
+        assert f"{n}/{hooks.MAX_STOP_RETRIES}" in decision["reason"]
+        assert "✗ ruff-lint" in decision["reason"]
+    decision, attempts = hooks.stop_decision(False, "✗ ruff-lint", attempts)
+    assert decision is not None and "decision" not in decision
+    assert "人に渡します" in decision["systemMessage"]
+    assert attempts == 0
+
+
+def test_stop_decision_keeps_only_the_tail_of_long_output() -> None:
+    decision, _ = hooks.stop_decision(False, "x" * 10_000 + "END", 0)
+    assert decision is not None and decision["reason"].endswith("END")
+    assert len(decision["reason"]) < hooks.MAX_REASON_CHARS + 200

@@ -1,0 +1,31 @@
+name: 機能・変更
+description: 新しい機能や振る舞いの変更。spec（受け入れ条件）を書いてから実装する
+labels: [feature]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issue には「なぜ・何を」だけを書きます。「どう作るか」は `docs/specs/<番号4桁>-<slug>/` に書きます（ADR-0007）。
+  - type: textarea
+    id: why
+    attributes:
+      label: なぜ（背景・困っていること）
+      placeholder: 誰が、何に困っているか。今どうしているか
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 何を（期待する結果）
+      description: 判定できる形で書く。「適切に」「なるべく」は使わない
+      placeholder: "- 〇〇のとき、△△が□□になる"
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: やらないこと
+  - type: textarea
+    id: notes
+    attributes:
+      label: 参考（関係するコード・データ・リンク）

@@ -1,0 +1,47 @@
+# CDK のスタックを AWS にデプロイする。デプロイするのはこのワークフローだけ（AGENTS.md「本番に触れない」, ADR-0016）。
+# 手動実行のみ。GitHub の environment（既定 dev）で承認者や対象ブランチを絞れる。
+# 使うには、GitHubOidcStack を一度デプロイし、environment の variable AWS_DEPLOY_ROLE_ARN と AWS_REGION を入れる。
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      stacks:
+        description: デプロイするスタック（空白区切り。GitHubOidcStack は人が手元でデプロイする）
+        default: BaseStack
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: mise run setup
+      - run: mise run check
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: cdk deploy
+        env:
+          STACKS: ${{ inputs.stacks }}
+        run: |
+          case " $STACKS " in *" GitHubOidcStack "*) echo "GitHubOidcStack は CI からデプロイしない"; exit 1;; esac
+          # shellcheck disable=SC2086 # スタック名を空白で分けて渡す
+          mise run cdk -- deploy $STACKS --require-approval never

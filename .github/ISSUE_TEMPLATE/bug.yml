@@ -1,0 +1,31 @@
+name: 不具合
+description: 期待と違う動き。再現手順を書く。直すときは再現するテストを先に書く
+labels: [bug]
+body:
+  - type: textarea
+    id: actual
+    attributes:
+      label: 起きていること
+      description: エラーメッセージはそのまま貼る（秘密の値は消す）
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待する動き
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順
+      placeholder: |
+        1. `mise run ...`
+        2.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 環境（OS・ブランチ・コミット）
+      placeholder: macOS 26 / main @ abc1234

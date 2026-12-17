@@ -120,6 +120,17 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "mise x -- python \"$CLAUDE_PROJECT_DIR/scripts/agent_hooks.py\" stop-check",
+            "timeout": 300
+          }
+        ]
+      }
     ]
   }
 }

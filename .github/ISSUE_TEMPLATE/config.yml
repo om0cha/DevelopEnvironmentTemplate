@@ -1,0 +1,6 @@
+# Issue はテンプレートから作る（作業の入口をそろえる。AGENTS.md「作業の流れ」）
+blank_issues_enabled: false
+contact_links:
+  - name: 脆弱性の報告
+    url: https://docs.github.com/code-security/security-advisories
+    about: 公開の Issue にせず、Security タブの「Report a vulnerability」から報告してください（SECURITY.md）

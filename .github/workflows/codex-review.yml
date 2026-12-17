@@ -1,0 +1,61 @@
+# PR を Codex にレビューさせ、結果をコメントする（任意。ADR-0016）。
+# 使うには、リポジトリの variable CODEX_REVIEW を true にし、secret OPENAI_API_KEY を入れる。
+# Codex はネットワークなし・作業ツリーの読み取りだけで動かす。コメントを書くのは別のジョブ。
+name: codex-review
+
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    # 同じリポジトリのブランチからの PR だけ（fork の PR に secret を渡さない）
+    if: >-
+      vars.CODEX_REVIEW == 'true' && !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      final_message: ${{ steps.codex.outputs.final-message }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/pull/${{ github.event.pull_request.number }}/merge
+          persist-credentials: false
+      - name: base と head を取得する
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "$BASE_REF" "+refs/pull/$PR_NUMBER/head"
+      - id: codex
+        uses: openai/codex-action@10cb888d2ed3b99867f7e7ccff174a861a75aeb6 # v1.9
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          permission-profile: ":workspace"
+          prompt: |
+            このリポジトリの PR #${{ github.event.pull_request.number }} をレビューしてください。
+            対象は次の差分だけです。
+            `git diff ${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}`
+            AGENTS.md の「必ず守ること」に反する点、テストの不足、Mac / Windows の差、
+            ADR に残すべき判断の漏れを、ファイルと行を挙げて日本語で簡潔に指摘してください。問題がなければそう書いてください。
+
+  comment:
+    needs: review
+    if: needs.review.outputs.final_message != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: レビューを PR にコメントする
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MESSAGE: ${{ needs.review.outputs.final_message }}
+        run: |
+          printf '### Codex のレビュー\n\n%s\n' "$MESSAGE" > body.md
+          gh api "repos/$GH_REPO/issues/$PR_NUMBER/comments" -F body=@body.md > /dev/null

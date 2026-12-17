@@ -1,0 +1,63 @@
+# CDK を変える PR に `cdk diff` の結果をコメントする（ADR-0016）。
+# 使うには、GitHubOidcStack を一度デプロイし、variable AWS_DIFF_ROLE_ARN と AWS_REGION を入れる。
+# diff ロールは cdk bootstrap の lookup ロール（読み取り）しか引き受けられない。
+name: cdk-diff
+
+on:
+  pull_request:
+    paths: [infra/cdk/**, pnpm-lock.yaml, mise.toml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  diff:
+    # 同じリポジトリのブランチからの PR だけ（fork の PR には OIDC のトークンを出さない）
+    if: vars.AWS_DIFF_ROLE_ARN != '' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: mise run setup
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DIFF_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: cdk diff
+        run: |
+          set +e
+          mise run cdk -- diff --no-color > cdk-diff.txt 2>&1
+          echo "exit=$?" >> cdk-diff.txt
+      - name: 結果を PR にコメントする（前回のコメントは書き換える）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          marker='<!-- cdk-diff -->'
+          {
+            echo "$marker"
+            echo '### cdk diff'
+            echo
+            echo '```'
+            tail -c 60000 cdk-diff.txt
+            echo '```'
+          } > body.md
+          id=$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/comments?per_page=100" \
+            --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty")
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GH_REPO/issues/comments/$id" -F body=@body.md > /dev/null
+          else
+            gh api "repos/$GH_REPO/issues/$PR_NUMBER/comments" -F body=@body.md > /dev/null
+          fi
