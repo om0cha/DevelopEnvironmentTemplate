@@ -262,8 +262,17 @@ def check_agents(report: Report) -> None:
                 "Codex がこのリポジトリを trust していない（.codex/config.toml と hooks が無視される）",
                 "リポジトリで `codex` を起動し、trust の確認に同意する",
             )
-    if not (ROOT / ".git" / "hooks" / "pre-commit").is_file():
+    if not pre_commit_hook().is_file():
         report.warn("git hook（prek）が入っていない", "`mise run setup`")
+
+
+def pre_commit_hook(root: Path = ROOT) -> Path:
+    """pre-commit hook の場所。core.hooksPath と worktree（.git がファイル）も git に解決させる。"""
+    path = run("git", "-C", str(root), "rev-parse", "--git-path", "hooks/pre-commit")
+    if path is None:
+        return root / ".git" / "hooks" / "pre-commit"
+    hook = Path(path)
+    return hook if hook.is_absolute() else root / hook
 
 
 def main() -> int:
