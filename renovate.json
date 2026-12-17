@@ -1,0 +1,27 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", ":semanticCommits"],
+  "timezone": "Asia/Tokyo",
+  "schedule": ["before 9am on monday"],
+  "minimumReleaseAge": "1 day",
+  "dependencyDashboard": true,
+  "lockFileMaintenance": { "enabled": true },
+  "packageRules": [
+    {
+      "description": "minor / patch / digest は種類ごとに 1 つの PR にまとめる",
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "groupName": "{{manager}} non-major"
+    },
+    {
+      "description": "major は Dependency Dashboard で人が承認してから PR を作る",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Python は Databricks Runtime 18 LTS に合わせて 3.12 に留める（ADR-0003）",
+      "matchManagers": ["mise"],
+      "matchDepNames": ["python"],
+      "allowedVersions": "<3.13"
+    }
+  ]
+}
