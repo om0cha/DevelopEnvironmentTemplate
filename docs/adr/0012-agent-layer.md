@@ -32,6 +32,7 @@ P4 では、両ハーネス（Claude Code / Codex）が同じ規約で動き、�
 | 地図 | `AGENTS.md`（上限 120 行）, `CLAUDE.md`（`@AGENTS.md` + 差分） | コマンド・流れ・置き場所・禁止事項・学習ループ |
 | 強制 | `.claude/settings.json` の permissions | `.env` / `mise.local.toml` の読み書き、deploy / destroy / 削除系、force push を拒否 |
 | 強制 | hook `guard-secrets`（PreToolUse） | Bash 経由も含め、秘密ファイルに触れる操作を拒否する（permissions の二重化） |
+| 強制 | hook `stop-check`（Stop） | 変更があれば `check:fast` を回し、落ちていたら最大 3 回まで直させる（ADR-0015） |
 | 文脈 | hook `session-start` | ブランチ・未コミットの変更・進行中の exec-plan を最初に渡す |
 | 強制 | `.codex/config.toml` | 権限プロファイル（作業ツリーに書き込み可、秘密ファイルは deny、通信なし）、秘密らしい環境変数を渡さない（ADR-0013 で更新） |
 | 計測 | `mise run skills:eval` | evals.json のケースをヘッドレス実行し、judge が基準ごとに判定。合格率・トークン・時間を記録 |

@@ -5,6 +5,7 @@
     python scripts/agent_hooks.py guard-secrets   # 秘密ファイルの読み書きを止める（PreToolUse）
     python scripts/agent_hooks.py log-skill       # スキルの利用を .logs/skill-usage.jsonl に記録する
     python scripts/agent_hooks.py usage-report    # スキルの利用状況を集計する（mise run skills:usage）
+    python scripts/agent_hooks.py stop-check      # 止まる前に check:fast を通す。落ちたら最大 3 回まで直させる（Stop）
 
 hook は作業を止めないことを優先する。想定外の入力では何もせず終了コード 0 で抜ける
 （guard-secrets が拒否するときだけ、拒否の JSON を返す）。
@@ -27,6 +28,10 @@ ROOT = Path(__file__).resolve().parent.parent
 USAGE_LOG = ROOT / ".logs" / "skill-usage.jsonl"
 SKILLS_DIR = ROOT / ".agents" / "skills"
 EXEC_PLANS = ROOT / "docs" / "exec-plans" / "active"
+STOP_STATE = ROOT / ".logs" / "stop-check"
+# check:fast が落ちたまま止まろうとしたとき、続けて直させる回数の上限。超えたら人に渡す
+MAX_STOP_RETRIES = 3
+MAX_REASON_CHARS = 4000
 MAX_STATUS_LINES = 15
 
 # 秘密の値を置くファイル（ADR-0010）。雛形の *.example は対象外
@@ -118,6 +123,63 @@ def guard_decision(event: dict[str, Any]) -> dict[str, Any] | None:
             ),
         }
     }
+
+
+# ---- stop-check ----
+
+
+def stop_decision(passed: bool, output: str, attempts: int) -> tuple[dict[str, Any] | None, int]:
+    """check:fast の結果から、止めるか続けさせるかと、次の試行回数を決める。
+
+    通れば止めてよい（回数は 0 に戻す）。落ちたら上限まで `decision: block` で続けさせる。
+    上限を超えたら止め、人に渡すことを伝える（回数は 0 に戻し、次の依頼ではまた 3 回直せる）。
+    """
+    if passed:
+        return None, 0
+    if attempts < MAX_STOP_RETRIES:
+        tail = output[-MAX_REASON_CHARS:]
+        return {
+            "decision": "block",
+            "reason": (
+                f"`mise run check:fast` が失敗しています（{attempts + 1}/{MAX_STOP_RETRIES} 回目）。"
+                "下の失敗と直し方を読んで直してください。検査を弱める（skip・無効化）のは禁止です。\n\n"
+                + tail
+            ),
+        }, attempts + 1
+    return {
+        "systemMessage": (
+            f"`mise run check:fast` が {MAX_STOP_RETRIES} 回直しても通りませんでした。"
+            "ここで人に渡します。全出力は .logs/check/ にあります。"
+        )
+    }, 0
+
+
+def has_changes() -> bool:
+    return bool(git("status", "--porcelain"))
+
+
+def stop_check(event: dict[str, Any]) -> dict[str, Any] | None:
+    session = re.sub(r"[^\w-]", "_", str(event.get("session_id") or "default"))[:80]
+    state = STOP_STATE / f"{session}.txt"
+    if not has_changes():
+        state.unlink(missing_ok=True)
+        return None
+    attempts = int(state.read_text(encoding="utf-8") or 0) if state.is_file() else 0
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "check.py"), "--fast"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    decision, attempts = stop_decision(proc.returncode == 0, proc.stdout + proc.stderr, attempts)
+    if attempts:
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text(str(attempts), encoding="utf-8")
+    else:
+        state.unlink(missing_ok=True)
+    return decision
 
 
 # ---- log-skill ----
@@ -220,6 +282,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         record = usage_record(read_input(), now)
         if record is not None:
             append_usage(record)
+    elif command == "stop-check":
+        decision = stop_check(read_input())
+        if decision is not None:
+            print(json.dumps(decision, ensure_ascii=False))
     elif command == "usage-report":
         days = int(args[1]) if len(args) > 1 and args[1].isdigit() else 90
         print(usage_report(days, now))

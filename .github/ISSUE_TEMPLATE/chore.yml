@@ -1,0 +1,14 @@
+name: 小さな変更（spec なし）
+description: 誤字、依存の更新、設定の微修正など。spec を省ける（no-spec ラベル）
+labels: [chore, no-spec]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 何を変えるか
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: なぜ

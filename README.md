@@ -114,7 +114,7 @@ git hook は `mise` と `.venv` が PATH にあるシェル（`mise activate` �
 ## CI とセキュリティ
 
 PR と main への push で、3 OS の `bootstrap`（setup → doctor → check）、CodeQL、dependency-review、`mise-audit` が動きます。
-マージに必須なのは ubuntu と windows の `bootstrap` と CodeQL、dependency-review です。macOS はランナー不足で起動しないことがあるため、結果は見えますが必須にしていません（[ADR-0013](docs/adr/0013-ci-and-supply-chain-security.md)）。
+マージに必須なのは ubuntu と windows の `bootstrap`、CodeQL、dependency-review、`pr-check`（PR のタイトルと本文）です。macOS はランナー不足で起動しないことがあるため、結果は見えますが必須にしていません（[ADR-0013](docs/adr/0013-ci-and-supply-chain-security.md)）。
 
 テンプレートから作ったリポジトリでは、最初に一度だけ次を行います。
 
@@ -168,7 +168,7 @@ Dependabot が見ない `mise.toml` のツールは、`mise audit` で脆弱性�
 | P2 | 環境変数と秘密情報（mise `[env]`, `.env`, AWS / Databricks プロファイル） | 完了 |
 | P3 | 品質ゲート（`mise run check:fast` / `check`, prek, gitleaks） | 完了 |
 | P4 | エージェント層（AGENTS.md, skills と eval, hooks, MCP 切替） | 完了（実走確認は手元で） |
-| P5 | ワークフローと CI/CD（P5-1: CI とセキュリティ / P5-2: 開発フロー） | 進行中 |
+| P5 | ワークフローと CI/CD（P5-1: CI とセキュリティ / P5-2: 開発フロー） | 進行中（P5-1 完了） |
 | P6 | テンプレート化と配布（Template repository, Copier） | 未着手 |
 | P7 | 自律実行サンドボックス（Dev Container） | 未着手 |
 
