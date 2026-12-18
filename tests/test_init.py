@@ -167,6 +167,12 @@ def test_this_repo_can_drop_each_stack(tmp_path: Path) -> None:
             assert ruff.returncode == 0, ruff.stdout + ruff.stderr
 
 
+def test_history_docs_are_not_scanned_for_markers(tmp_path: Path) -> None:
+    """spec や ADR が印を説明のために書いても、印として扱わない。"""
+    repo = make_repo(tmp_path, {"docs/specs/0001-x/spec.md": f"`{START}cdk` と書く\n"})
+    assert init.find_stacks(repo) == set()
+
+
 def test_this_repo_markers_are_well_formed() -> None:
     init.find_stacks(ROOT)  # 壊れた印があれば InitError
 

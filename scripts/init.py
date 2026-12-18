@@ -155,11 +155,14 @@ def git(root: Path, *args: str) -> str:
 
 
 def tracked_texts(root: Path) -> dict[str, str]:
-    """git 管理下の文字列ファイル（パス → 内容）。読めないもの（画像など）は飛ばす。"""
+    """git 管理下の文字列ファイル（パス → 内容）。読めないもの（画像など）は飛ばす。
+
+    判断の経緯の記録（HISTORY）は印の説明を文字どおりに含むことがあるので、対象にしない。
+    """
     texts: dict[str, str] = {}
     for rel in filter(None, git(root, "ls-files", "-z").split("\0")):
         path = root / rel
-        if not path.is_file():
+        if rel.startswith(HISTORY) or not path.is_file():
             continue
         try:
             texts[rel] = path.read_bytes().decode("utf-8")
