@@ -19,6 +19,7 @@ Databricks に関わる設定は、今は次の場所にある。Databricks の�
 | `README.md` | スタックの表、セットアップ手順（`databricks auth login`）、構成図の `databricks/` | 外す |
 | `AGENTS.md` | 「AWS / Databricks はプロファイル」「AWS や Databricks のリソースを変更しない」 | 外す（Databricks の語だけ） |
 | `pyproject.toml` / `package.json` | `name = "app"` / `devenv-template` | プロジェクト名で書き換える |
+| `src/app/`, `tests/test_smoke.py`, `AGENTS.md`, tdd スキルの eval | パッケージ `app` とそのパス | パッケージ名に合わせて書き換える |
 
 ## 事実
 
@@ -28,6 +29,8 @@ Databricks に関わる設定は、今は次の場所にある。Databricks の�
 - Python 3.12 を選んだ理由（Databricks Runtime 18 LTS）は ADR-0003 とコメントに残っている。判断の経緯なので消さない（推測: 消すと版を上げてよいか分からなくなる）
 - `docs/adr/` と `docs/specs/` は経緯の記録。Databricks の語が残っていても動作には関わらない
 
+- uv_build はパッケージのフォルダを `pyproject.toml` の `name` から決める（`sales-etl` → `src/sales_etl/`）。名前だけ変えると `uv sync` が失敗する
+
 ## 制約
 
 - `scripts/` は標準ライブラリだけで書く（AGENTS.md）。対話は `input()` で行い、Mac と Windows で同じに動く
@@ -35,4 +38,5 @@ Databricks に関わる設定は、今は次の場所にある。Databricks の�
 
 ## 未解決の疑問
 
-- [ ] プロジェクト名で `src/app` のパッケージ名まで変えるか（案: 変えない。`pyproject.toml` などの名前だけ）
+- [x] プロジェクト名で `src/app` のパッケージ名まで変えるか → 変える（上の uv_build の制約のため。2026-12-19 に本人へ説明）
+- [x] ADR と過去の spec にある「Databricks」の語 → 残す（本人の回答）
