@@ -23,6 +23,7 @@ RULESET_NAME = "main"
 REQUIRED_CHECKS = [
     "bootstrap (ubuntu-latest)",
     "bootstrap (windows-latest)",
+    "init (without databricks)",
     "dependency-review",
     "codeql (python)",
     "codeql (javascript-typescript)",

@@ -7,7 +7,10 @@
 
 from __future__ import annotations
 
+# >>> stack:databricks
 import configparser
+
+# <<< stack:databricks
 import io
 import os
 import platform
@@ -39,7 +42,9 @@ TOOLS = (
     Tool("uv", "uv", ("--version",)),
     Tool("npm:pnpm", "pnpm", ("--version",)),
     Tool("aws-cli", "aws", ("--version",)),
+    # >>> stack:databricks
     Tool("databricks-cli", "databricks", ("--version",)),
+    # <<< stack:databricks
     Tool("gh", "gh", ("--version",)),
     Tool("gitleaks", "gitleaks", ("version",)),
 )
@@ -196,7 +201,7 @@ def is_broad_role(arn: str) -> bool:
 
 
 def check_profiles(report: Report) -> None:
-    """AWS と Databricks のプロファイルがあるか。CI では使わないので検査しない。"""
+    """AWS（と Databricks）のプロファイルがあるか。CI では使わないので検査しない。"""
     if IN_CI:
         return
 
@@ -217,6 +222,7 @@ def check_profiles(report: Report) -> None:
                 "エージェントが使うプロファイルは ReadOnly の権限セットか dev アカウントに限る。"
                 "デプロイは CI の OIDC ロールが行う（ADR-0013）",
             )
+    # >>> stack:databricks
 
     dbx_profile = os.environ.get("DATABRICKS_CONFIG_PROFILE")
     cfg_path = Path(os.environ.get("DATABRICKS_CONFIG_FILE", Path.home() / ".databrickscfg"))
@@ -229,6 +235,7 @@ def check_profiles(report: Report) -> None:
                 f"`databricks auth login --host <ワークスペースURL> --profile {dbx_profile}`。"
                 "別名を使うなら mise.local.toml の DATABRICKS_CONFIG_PROFILE を変える",
             )
+    # <<< stack:databricks
 
 
 def codex_trusted(config_text: str, project: Path) -> bool:

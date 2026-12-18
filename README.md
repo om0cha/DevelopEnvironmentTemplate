@@ -32,7 +32,8 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 
    ```sh
    mise trust        # このリポジトリの mise.toml を信頼する
-   mise install      # Python / Node / uv / pnpm / AWS CLI / Databricks CLI / gh
+   mise run init     # テンプレートから作った直後に 1 回だけ。プロジェクト名と、外すスタックを聞く
+   mise install      # mise.toml の [tools] のツールを入れる
    mise run setup    # Python と Node の依存を入れ、git hook を入れる
    mise run doctor   # 版と状態を検査する。問題があれば直し方を表示する
    mise run check    # すべての検査（CI と同じ）
@@ -44,7 +45,9 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
    cp mise.local.toml.example mise.local.toml   # 個人のプロファイル名など（任意）
    cp .env.example .env                         # アプリの秘密の値（必要なときだけ）
    aws configure sso --profile devenv-dev       # AWS（IAM Identity Center）
+   # >>> stack:databricks
    databricks auth login --host <ワークスペースURL> --profile devenv-dev
+   # <<< stack:databricks
    ```
 
    Windows の PowerShell では `cp` の代わりに `Copy-Item` を使います。
@@ -53,6 +56,7 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 
 | タスク | 内容 |
 | --- | --- |
+| `mise run init` | テンプレートを自分のプロジェクト用にする（名前と、外すスタックを聞く。最初に 1 回） |
 | `mise run setup` | 依存関係を入れる（clone 直後と lockfile 更新後） |
 | `mise run doctor` | ツールの版と setup の状態を検査する |
 | `mise run check` | すべての検査（lint・型・テスト・synth・cfn-lint・秘密情報）。CI と同じ |
@@ -172,8 +176,7 @@ AWS を使う場合は、最初に人が一度だけ次を行います（エー�
 ├── tests/               # Python テスト                                       … P1
 ├── infra/cdk/           # AWS CDK アプリ（TypeScript）                        … P1
 ├── scripts/             # 補助スクリプト（Python, 標準ライブラリのみ）         … P1
-├── infra/cfn/           # 素の CloudFormation テンプレート（必要になったら）  … P3
-└── databricks/          # Declarative Automation Bundles                      … P5
+└── infra/cfn/           # 素の CloudFormation テンプレート（必要になったら）  … P3
 ```
 
 ## ロードマップ
