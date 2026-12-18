@@ -23,7 +23,7 @@
 
 1. **チケット**: GitHub Issue が入口。Issue 番号のない作業は始めない（誤字修正を除く）
    着手したら `docs/specs/viewpoints.md` の観点で要件を質問し、回答を Issue 本文の「要件の整理」節に書き戻す（`spec` スキル）
-2. **調査**: `docs/specs/_template/` を `docs/specs/<Issue番号4桁>-<slug>/` に複製し、`research.md` に既存コード・制約を書く
+2. **調査**: `docs/specs/_template/` の `research.md` と `spec.md` を `docs/specs/<Issue番号4桁>-<slug>/` に複製し、`research.md` に既存コード・制約を書く
 3. **仕様**: 同じ場所の `spec.md` に受け入れ条件（Given / When / Then）。**人の承認を待つ**
 4. **計画**: `plan.md` と `tasks.md`（テストリスト）
 5. **テスト駆動**: `tasks.md` のテストを 1 つ選び、失敗するテストを書いてから実装する

@@ -13,5 +13,5 @@ Issue ごとに 1 ディレクトリを作ります。名前は `<Issue番号4�
 要件の整理で使う観点は [viewpoints.md](viewpoints.md) にあり、プロジェクトごとに書き換えます。
 誤字修正や依存更新などの小さな変更は、Issue に `no-spec` ラベルを付けて省略できます。
 
-雛形は [`_template/`](_template/) にあります。ディレクトリごと複製して `<番号>` と `<Issue のタイトル>` を埋めます。
+雛形は [`_template/`](_template/) にあります。まず `research.md` と `spec.md` を複製し、spec の承認後に `plan.md` と `tasks.md` を複製します。`<番号>` と `<Issue のタイトル>` を埋めます。
 `spec.md` の「状態」が「承認済み」になるまで、plan と実装へ進みません。
