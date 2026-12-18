@@ -8,29 +8,33 @@ Issue #11 を参照。調査は [research.md](research.md)。`spec` スキルの
 
 ## スコープ
 
-- `spec` スキルに「要件の整理」の段階を足す。spec を書く前に、要件の穴を質問として人に返し、回答を `requirements.md` にまとめる
-- 雛形 `docs/specs/_template/requirements.md` を足す
+- `spec` スキルに「要件の整理」の段階を足す。spec を書く前に、要件の穴を質問として人に返す
+- 回答は **Issue 本文の「要件の整理」節** に書き戻す（後から品質改善のインプットとして読み返せるように。要件は「何を」なので Issue に置く。ADR-0007）。ファイル側に同じ内容は書かない
+- 質問の観点はプロジェクトごとに変えられるよう、`docs/specs/viewpoints.md` に一覧として置く。スキルはこの一覧を読んで質問する
 - `docs/specs/README.md` と AGENTS.md の「作業の流れ」を更新する
 - `spec` スキルの評価ケースを、新しい振る舞いに合わせて足し・直す
 
 ## スコープ外
 
 - 複数の Issue にまたがる要件の文書（`docs/requirements/`）
-- Issue フォームの変更
+- Issue フォームの入力項目を増やすこと（説明文の追記だけ行う）
 - 対話を含む評価の仕組み（`skills_eval.py` の変更）
 
 ## 用語
 
-- **要件の観点**: 目的、利用者、入力、出力、量と鮮度、失敗したときの扱い、権限とデータの扱い、やらないこと、用語の定義 の 9 つ
-- **具体的な Issue**: 9 つの観点のうち、決めないと spec が書けないものがすべて Issue に書いてあるもの
+- **要件の観点**: `docs/specs/viewpoints.md` に並べたもの。既定は次の 2 群
+  - 共通: 目的、利用者、入力、出力、やらないこと、用語の定義、失敗したときの扱い、権限とデータの扱い
+  - データマネジメント: 冪等性、実行頻度、データ量と鮮度、パフォーマンス、コスト、処理仕様の複雑さ（原因が外部制約か内部制約か、外部制約なら業務由来か）、変更容易性、コンポーネント数
+- **具体的な Issue**: 観点のうち、決めないと spec が書けないものがすべて Issue に書いてあるもの
 
 ## 受け入れ条件
 
 1. **Given** 要件の観点が足りない Issue **When** `spec` スキルを使う **Then** spec.md を作らず、少なくとも 3 つの観点について、具体的な質問を返して止まる
-2. **Given** 1 の質問への回答がプロンプトに含まれている **When** `spec` スキルを使う **Then** `requirements.md` に観点ごとの整理（決まったこと・未決のこと）を書き、spec.md の受け入れ条件は requirements.md の内容から導かれている（requirements.md にない前提を足していない）
-3. **Given** 具体的な Issue（既存の `new-issue` ケース） **When** `spec` スキルを使う **Then** 質問は 2 つ以下にとどめ、`requirements.md` と `spec.md` を作って承認を求めて止まる
-4. **Given** Issue 番号がない **When** `spec` スキルを使う **Then** これまでどおり番号を尋ね、ファイルを作らない（既存の `no-issue-number` ケース）
-5. **Given** 雛形 **When** `docs/specs/_template/` を見る **Then** `requirements.md` があり、9 つの観点が節として並んでいる
-6. **Given** `mise run check` **When** 実行する **Then** 成功する（スキルの同期・frontmatter・evals.json の形の検査を含む）
+2. **Given** 1 の質問への回答がプロンプトに含まれている **When** `spec` スキルを使う **Then** Issue 本文に「要件の整理」節（観点ごとに、決まったこと・未決のこと）を書き足す手順をとり、spec.md の受け入れ条件はその節から導かれている（節にない前提を足していない）
+3. **Given** 具体的な Issue（既存の `new-issue` ケース） **When** `spec` スキルを使う **Then** 質問は 2 つ以下にとどめ、`spec.md` を作って承認を求めて止まる
+4. **Given** `docs/specs/viewpoints.md` に観点を 1 つ足したプロジェクト **When** その観点が Issue にない状態で `spec` スキルを使う **Then** 足した観点についても質問する
+5. **Given** Issue 番号がない **When** `spec` スキルを使う **Then** これまでどおり番号を尋ね、ファイルを作らない（既存の `no-issue-number` ケース）
+6. **Given** このリポジトリ **When** `docs/specs/viewpoints.md` を見る **Then** 上の既定の観点が、観点ごとに「聞くこと」とともに並んでいる。Issue フォーム（機能）に「要件の整理」節の置き場所の説明がある
+7. **Given** `mise run check` **When** 実行する **Then** 成功する（スキルの同期・frontmatter・evals.json の形の検査を含む）
 
-1〜4 は `spec` スキルの評価ケース（`evals/evals.json`）で確かめる。5 と 6 は CI で確かめる。
+1〜5 は `spec` スキルの評価ケース（`evals/evals.json`）で確かめる。6 と 7 は CI で確かめる。
