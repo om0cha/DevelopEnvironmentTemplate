@@ -23,7 +23,13 @@ RULESET_NAME = "main"
 REQUIRED_CHECKS = [
     "bootstrap (ubuntu-latest)",
     "bootstrap (windows-latest)",
+    # >>> stack:template
+    # テンプレートから外し方ごとに作ったリポジトリで check が通るか（.github/workflows/bootstrap.yml）
     "init (without databricks)",
+    "init (without cdk)",
+    "init (without cfn)",
+    "init (without databricks,cdk,cfn)",
+    # <<< stack:template
     "dependency-review",
     "codeql (python)",
     "codeql (javascript-typescript)",
@@ -31,8 +37,10 @@ REQUIRED_CHECKS = [
     "pr-check",
 ]
 
+# >>> stack:cdk
 # deploy.yml が使う environment。main からの実行だけを許す（承認者は Settings → Environments で人が足す）
 DEPLOY_ENVIRONMENT = "dev"
+# <<< stack:cdk
 
 # Issue テンプレートと pr-check が使うラベル（名前: (色, 説明)）。既にあれば色と説明をそろえる
 LABELS: dict[str, tuple[str, str]] = {
@@ -50,6 +58,10 @@ REPO_SETTINGS: dict[str, Any] = {
     "delete_branch_on_merge": True,
     "squash_merge_commit_title": "PR_TITLE",
     "squash_merge_commit_message": "PR_BODY",
+    # >>> stack:template
+    # 「Use this template」で新しいリポジトリを作れるようにする。派生リポジトリでは init がこの行を消す
+    "is_template": True,
+    # <<< stack:template
     "security_and_analysis": {
         "secret_scanning": {"status": "enabled"},
         "secret_scanning_push_protection": {"status": "enabled"},
@@ -144,7 +156,9 @@ def plan(repo: str) -> list[str]:
         f"ルールセット `{RULESET_NAME}`（既定ブランチ）: 削除と force push を禁止、PR 必須（squash のみ）"
     )
     lines += [f"  必須チェック: {c}" for c in REQUIRED_CHECKS]
+    # >>> stack:cdk
     lines.append(f"environment `{DEPLOY_ENVIRONMENT}`: main ブランチからのデプロイだけを許す")
+    # <<< stack:cdk
     lines.append("ラベル（なければ作り、あれば色と説明をそろえる）:")
     lines += [f"  {name}: {desc}" for name, (_, desc) in LABELS.items()]
     return lines
@@ -160,6 +174,7 @@ def apply(repo: str) -> None:
         gh("-X", "PUT", f"repos/{repo}/rulesets/{same[0]['id']}", body=ruleset())
     else:
         gh("-X", "POST", f"repos/{repo}/rulesets", body=ruleset())
+    # >>> stack:cdk
     env_path = f"repos/{repo}/environments/{DEPLOY_ENVIRONMENT}"
     policy = {"protected_branches": False, "custom_branch_policies": True}
     gh("-X", "PUT", env_path, body={"deployment_branch_policy": policy})
@@ -173,6 +188,7 @@ def apply(repo: str) -> None:
             f"{env_path}/deployment-branch-policies",
             body={"name": "main", "type": "branch"},
         )
+    # <<< stack:cdk
     labels = cast("list[dict[str, Any]]", gh(f"repos/{repo}/labels?per_page=100") or [])
     names = {str(label.get("name")) for label in labels}
     for name, (color, desc) in LABELS.items():

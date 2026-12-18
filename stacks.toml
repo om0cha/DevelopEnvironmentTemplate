@@ -1,0 +1,24 @@
+# `mise run init` が外すスタックごとの、丸ごと消すパス（Issue #14）。
+# ファイルの中の一部だけを消すときは、そのファイルに印（開始 `>>> stack:<名前>`、終了 `<<< stack:<名前>`、
+# 1 行だけなら行末に `stack-line:<名前>`）を書く。名前をカンマで列べると、すべて外したときだけ消える。
+# 各表もそのスタックの印で囲む（外したあとに、ないパスが残らないように）
+
+# >>> stack:cdk
+[cdk]
+paths = [
+  "infra/cdk",
+  ".github/workflows/cdk-diff.yml",
+  ".github/workflows/deploy.yml",
+]
+# <<< stack:cdk
+
+# >>> stack:cfn
+[cfn]
+paths = ["infra/cfn"]
+# <<< stack:cfn
+
+# >>> stack:cdk,cfn
+["cdk,cfn"]
+# cfn-lint は CDK の出力と infra/cfn/ の両方を検査するので、両方を外したときだけ消す
+paths = [".cfnlintrc.yaml"]
+# <<< stack:cdk,cfn

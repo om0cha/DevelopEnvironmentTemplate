@@ -34,8 +34,10 @@ node_modules/
 *.tsbuildinfo
 
 # ==== AWS CDK / CloudFormation ====
+# >>> stack:cdk
 cdk.out/
 cdk.context.local.json
+# <<< stack:cdk
 packaged*.yaml
 
 # >>> stack:databricks
