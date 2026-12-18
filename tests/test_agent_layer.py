@@ -122,15 +122,25 @@ def test_repository_skills_are_valid_and_synced() -> None:
 
 
 def test_parse_claude_output() -> None:
-    stdout = json.dumps(
+    def said(*blocks: dict[str, str]) -> dict[str, object]:
+        return {"type": "assistant", "message": {"content": list(blocks)}}
+
+    events = [
+        {"type": "system", "subtype": "init"},
+        said({"type": "text", "text": "要件の整理"}, {"type": "tool_use", "name": "Write"}),
+        said({"type": "text", "text": "承認をお願いします"}),
+        said({"type": "text", "text": ""}),
         {
-            "result": "done",
+            "type": "result",
+            "result": "",
             "is_error": False,
             "usage": {"input_tokens": 10, "cache_read_input_tokens": 5, "output_tokens": 3},
-        }
-    )
-    out = evals.parse_claude_output(stdout)
-    assert (out.text, out.input_tokens, out.output_tokens, out.ok) == ("done", 15, 3, True)
+        },
+    ]
+    out = evals.parse_claude_output("\n".join(json.dumps(e) for e in events))
+    assert (out.text, out.input_tokens, out.output_tokens, out.ok) == ("", 15, 3, True)
+    # 最後の発言が空でも、途中で人に伝えたことは採点に渡る
+    assert out.transcript == "要件の整理\n\n承認をお願いします"
     assert not evals.parse_claude_output("not json").ok
 
 
@@ -142,6 +152,7 @@ def test_parse_codex_output() -> None:
     ]
     out = evals.parse_codex_output("\n".join(json.dumps(x) for x in lines))
     assert (out.text, out.input_tokens, out.output_tokens, out.ok) == ("final", 7, 2, True)
+    assert out.transcript == "first\n\nfinal"
 
 
 def test_judgement_and_score() -> None:

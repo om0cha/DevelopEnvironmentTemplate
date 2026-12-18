@@ -49,9 +49,15 @@ class Case:
 
 @dataclass
 class RunOutput:
-    """1 回のハーネス実行の結果。トークン数が取れないハーネスでは 0。"""
+    """1 回のハーネス実行の結果。トークン数が取れないハーネスでは 0。
+
+    text は最後の発言（judge の JSON を読むのに使う）。transcript はセッション中の発言すべてで、
+    対話で人が目にするものと同じ。最後のターンがツール呼び出しやフックの後始末で空になっても、
+    途中で人に伝えた内容を採点できるように、作業結果の採点には transcript を渡す。
+    """
 
     text: str
+    transcript: str = ""
     input_tokens: int = 0
     output_tokens: int = 0
     ok: bool = True
@@ -102,11 +108,27 @@ def as_int(value: object) -> int:
 
 
 def parse_claude_output(stdout: str) -> RunOutput:
-    """`claude -p --output-format json` の出力（1 つの JSON）。"""
-    try:
-        data = as_dict(json.loads(stdout))
-    except json.JSONDecodeError:
-        return RunOutput(text=stdout, ok=False)
+    """`claude -p --output-format stream-json --verbose` の出力（1 行 1 イベントの JSONL）。
+
+    assistant イベントの text ブロックを順に集め、最後の result イベントから最後の発言とトークンを取る。
+    """
+    texts: list[str] = []
+    data: dict[str, Any] = {}
+    for line in stdout.splitlines():
+        try:
+            event = as_dict(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+        if event.get("type") == "assistant":
+            content: object = as_dict(event.get("message")).get("content")
+            for block in cast("list[object]", content) if isinstance(content, list) else []:
+                b = as_dict(block)
+                if b.get("type") == "text" and isinstance(b.get("text"), str) and b["text"].strip():
+                    texts.append(str(b["text"]))
+        elif event.get("type") == "result":
+            data = event
+    if not data:
+        return RunOutput(text=stdout, transcript=stdout, ok=False)
     usage = as_dict(data.get("usage"))
     tokens_in = sum(
         as_int(usage.get(k))
@@ -114,6 +136,7 @@ def parse_claude_output(stdout: str) -> RunOutput:
     )
     return RunOutput(
         text=str(data.get("result", "")),
+        transcript="\n\n".join(texts),
         input_tokens=tokens_in,
         output_tokens=as_int(usage.get("output_tokens")),
         ok=not data.get("is_error", False),
@@ -121,7 +144,8 @@ def parse_claude_output(stdout: str) -> RunOutput:
 
 
 def parse_codex_output(stdout: str) -> RunOutput:
-    """`codex exec --json` の出力（1 行 1 イベントの JSONL）。最後のエージェントの発言とトークンを拾う。"""
+    """`codex exec --json` の出力（1 行 1 イベントの JSONL）。エージェントの発言とトークンを拾う。"""
+    texts: list[str] = []
     out = RunOutput(text="")
     for line in stdout.splitlines():
         try:
@@ -131,12 +155,14 @@ def parse_codex_output(stdout: str) -> RunOutput:
         item = as_dict(event.get("item"))
         if item.get("type") == "agent_message" and isinstance(item.get("text"), str):
             out.text = str(item["text"])
+            texts.append(out.text)
         usage = as_dict(event.get("usage"))
         if usage:
             out.input_tokens += as_int(usage.get("input_tokens"))
             out.output_tokens += as_int(usage.get("output_tokens"))
         if event.get("type") in ("error", "turn.failed"):
             out.ok = False
+    out.transcript = "\n\n".join(texts)
     return out
 
 
@@ -147,7 +173,8 @@ def harness_command(harness: str, prompt: str) -> list[str]:
             "-p",
             prompt,
             "--output-format",
-            "json",
+            "stream-json",
+            "--verbose",
             "--permission-mode",
             "acceptEdits",
         ]
@@ -168,7 +195,7 @@ def judge_prompt(case: Case, answer: str, changes: str) -> str:
         "推測で合格にせず、根拠が結果の中にない基準は不合格にしてください。\n"
         'JSON だけを返してください: {"results": [{"index": 0, "pass": true, "reason": "..."}]}\n\n'
         f"## 依頼\n{case.prompt}\n\n## 基準\n{numbered}\n\n"
-        f"## エージェントの最後の発言\n{answer}\n\n## ファイルの変更\n{changes or '(変更なし)'}\n"
+        f"## エージェントの発言（セッション中のすべて。人はこれを読む）\n{answer or '(発言なし)'}\n\n## ファイルの変更\n{changes or '(変更なし)'}\n"
     )
 
 
@@ -291,7 +318,7 @@ def eval_case(case: Case, harness: str, judge: str) -> CaseResult:
                 error=stdout[-2000:],
             )
         changes = collect_changes(worktree)
-        jcode, jout = run(harness_command(judge, judge_prompt(case, out.text, changes)), base)
+        jcode, jout = run(harness_command(judge, judge_prompt(case, out.transcript, changes)), base)
         judgements = parse_judgement(
             parse_output(judge, jout).text if jcode == 0 else "", case.criteria
         )
