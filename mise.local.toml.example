@@ -5,6 +5,8 @@
 # `aws configure sso` で作ったプロファイル名
 AWS_PROFILE = "devenv-dev"
 AWS_REGION = "ap-northeast-1"
+# >>> stack:databricks
 
 # `databricks auth login --profile <name>` で作ったプロファイル名
 DATABRICKS_CONFIG_PROFILE = "devenv-dev"
+# <<< stack:databricks

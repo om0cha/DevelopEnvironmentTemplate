@@ -16,7 +16,9 @@ uv = "0.13.16"
 # pnpm 12 は npm 配布版を使う（Mac / Windows とも同じ経路で入る）
 "npm:pnpm" = "12.29.0"
 aws-cli = "2.44.1"
+# >>> stack:databricks
 databricks-cli = "1.31.0"
+# <<< stack:databricks
 gh = "2.102.0"
 gitleaks = "8.30.1"
 
@@ -39,8 +41,10 @@ AWS_REGION = "ap-northeast-1"
 # ページャで止まらないようにする（エージェントが対話待ちで固まるのを防ぐ）
 AWS_PAGER = ""
 
+# >>> stack:databricks
 # Databricks: 認証は ~/.databrickscfg の OAuth プロファイル
 DATABRICKS_CONFIG_PROFILE = "devenv-dev"
+# <<< stack:databricks
 
 # CDK CLI の利用統計の送信を止める（エージェントの実行が外部通信で止まらないように）
 CDK_DISABLE_CLI_TELEMETRY = "true"
@@ -58,6 +62,10 @@ run = [
   # git hook（コミット前に check:fast と秘密情報の検査）を入れる
   "uv run --no-sync prek install --overwrite",
 ]
+
+[tasks.init]
+description = "テンプレートを自分のプロジェクト用にする（名前と、外すスタックを聞く）"
+run = "python scripts/init.py"
 
 [tasks.doctor]
 description = "ツールの版と setup の状態を検査し、直し方を表示する"

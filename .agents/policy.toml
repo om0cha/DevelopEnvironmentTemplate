@@ -48,11 +48,13 @@ pattern = ["aws", "s3", ["rm", "rb"]]
 decision = "forbidden"
 justification = "S3 のオブジェクトやバケットを消さない"
 
+# >>> stack:databricks
 [[rule]]
 pattern = ["databricks", "bundle", ["deploy", "destroy", "run"]]
 decision = "forbidden"
 justification = "Databricks へのデプロイと実行は CI か人が行う"
 
+# <<< stack:databricks
 [[rule]]
 pattern = ["mise", "run", "github:settings", "--", "--apply"]
 decision = "forbidden"
@@ -70,5 +72,7 @@ deny = [
   "Bash(*cdk destroy*)",
   "Bash(aws * delete-*)",
   "Bash(aws * terminate-*)",
+  # >>> stack:databricks
   "Bash(databricks * delete*)",
+  # <<< stack:databricks
 ]

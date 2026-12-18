@@ -1,0 +1,252 @@
+"""`mise run init`（scripts/init.py）のテスト。Issue #14 の受け入れ条件の順。
+
+印やパッケージ名の文字列は、変数から組み立てる。init はこのリポジトリ自身も書き換えるので、
+テストの中に印や `src/<旧パッケージ>/` をそのまま書くと、init のあとにテストが壊れる。
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+import init
+
+ROOT = Path(__file__).resolve().parent.parent
+OLD = init.OLD_PACKAGE
+START, END = init.START, init.END
+
+
+def block(stack: str, *lines: str, comment: str = "#") -> list[str]:
+    return [f"{comment} {START}{stack}", *lines, f"{comment} {END}{stack}"]
+
+
+def git(cwd: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+    )
+
+
+def make_repo(tmp_path: Path, files: dict[str, str]) -> Path:
+    repo = tmp_path / "repo"
+    for rel, text in files.items():
+        path = repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    git(repo, "init", "-q")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "init")
+    return repo
+
+
+def copy_this_repo(tmp_path: Path) -> Path:
+    """このリポジトリの git 管理下のファイルだけを複製し、コミットした状態にする。"""
+    listed = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True, text=True
+    ).stdout
+    repo = tmp_path / "copy"
+    for rel in filter(None, listed.split("\0")):
+        src = ROOT / rel
+        if src.is_file():
+            dest = repo / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest)
+    git(repo, "init", "-q")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "copy")
+    return repo
+
+
+# ---- 受け入れ条件 1: 名前・パッケージの置き換えと、印の間の削除 ----
+
+
+def test_strip_removes_only_the_named_stack() -> None:
+    text = "\n".join(["a", *block("databricks", "x"), "b", *block("cdk", "y"), "c"]) + "\n"
+    assert (
+        init.strip_stacks(text, {"databricks"}, "f")
+        == "\n".join(["a", "b", *block("cdk", "y"), "c"]) + "\n"
+    )
+
+
+def test_markers_work_with_any_comment_syntax() -> None:
+    lines = [
+        f"<!-- {START}databricks -->",
+        "x",
+        f"<!-- {END}databricks -->",
+        *block("databricks", "y", comment="//"),
+    ]
+    assert init.strip_stacks("\n".join([*lines, "z"]), {"databricks"}, "f") == "z"
+
+
+def test_package_name() -> None:
+    assert init.package_name("sales-etl") == "sales_etl"
+    for bad in ("Sales", "1etl", "sales_etl", "sales--etl", "", "-a"):
+        with pytest.raises(init.InitError):
+            init.package_name(bad)
+
+
+def test_rename_python_and_paths() -> None:
+    py = f"import {OLD}\nfrom {OLD}.core import f\n\nv = {OLD}.__version__\nmy{OLD} = 1\n"
+    assert init.rename_text("tests/test_x.py", py, "sales-etl") == (
+        "import sales_etl\nfrom sales_etl.core import f\n\nv = sales_etl.__version__\nmyapp = 1\n"
+    )
+    md = f"| コード | `src/{OLD}/` |\n"
+    assert init.rename_text("AGENTS.md", md, "sales-etl") == "| コード | `src/sales_etl/` |\n"
+
+
+def test_rename_project_files() -> None:
+    assert init.rename_text("pyproject.toml", f'[project]\nname = "{OLD}"\n', "sales-etl") == (
+        '[project]\nname = "sales-etl"\n'
+    )
+    assert '"name": "sales-etl"' in init.rename_text(
+        "package.json", '{\n  "name": "devenv-template"\n}\n', "sales-etl"
+    )
+    assert init.rename_text("README.md", "# DevelopEnvironmentTemplate\n\nx\n", "sales-etl") == (
+        "# sales-etl\n\nx\n"
+    )
+
+
+def test_history_docs_are_not_rewritten() -> None:
+    text = f"`src/{OLD}/` と Databricks\n"
+    assert init.rename_text("docs/adr/0002-repository-layout.md", text, "sales-etl") == text
+    assert init.rename_text("docs/specs/0011-x/spec.md", text, "sales-etl") == text
+
+
+def test_run_on_small_repo(tmp_path: Path) -> None:
+    repo = make_repo(
+        tmp_path,
+        {
+            "pyproject.toml": "\n".join(["[project]", f'name = "{OLD}"', ""]),
+            f"src/{OLD}/__init__.py": '__version__ = "0.1.0"\n',
+            "tests/test_smoke.py": f"import {OLD}\n\n\ndef test() -> None:\n    assert {OLD}.__version__\n",
+            "mise.toml": "\n".join(
+                ["[tools]", "uv = '1'", *block("databricks", "databricks-cli = '1'"), ""]
+            ),
+        },
+    )
+    init.run(repo, "sales-etl", {"databricks"}, lock=False, sync=False)
+    assert not (repo / "src" / OLD).exists()
+    assert (repo / "src" / "sales_etl" / "__init__.py").is_file()
+    assert "import sales_etl" in (repo / "tests" / "test_smoke.py").read_text(encoding="utf-8")
+    assert (repo / "mise.toml").read_text(encoding="utf-8") == "[tools]\nuv = '1'\n"
+
+
+# ---- 受け入れ条件 2・3: このリポジトリの複製で、見つかったスタックを外す ----
+
+
+def test_this_repo_can_drop_each_stack(tmp_path: Path) -> None:
+    stacks = init.find_stacks(ROOT)
+    for stack in sorted(stacks):
+        repo = copy_this_repo(tmp_path / stack)
+        init.run(repo, "sales-etl", {stack}, lock=False, sync=True)
+        assert stack not in init.find_stacks(repo)
+        for rel in init.GONE_AFTER.get(stack, ()):
+            assert stack not in (repo / rel).read_text(encoding="utf-8"), rel
+        sync = subprocess.run(
+            [sys.executable, "scripts/agents_sync.py", "--check"],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+        )
+        assert sync.returncode == 0, sync.stdout + sync.stderr
+
+
+def test_this_repo_markers_are_well_formed() -> None:
+    init.find_stacks(ROOT)  # 壊れた印があれば InitError
+
+
+# ---- 受け入れ条件 5: 非対話 ----
+
+
+def test_noninteractive_does_not_ask(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = make_repo(tmp_path, {"mise.toml": "\n".join(block("databricks", "x")) + "\n"})
+
+    def no_input(prompt: str = "") -> str:
+        raise AssertionError(f"聞かないはず: {prompt}")
+
+    monkeypatch.setattr("builtins.input", no_input)
+    code = init.main(
+        [
+            "--root",
+            str(repo),
+            "--name",
+            "sales-etl",
+            "--remove",
+            "databricks",
+            "--yes",
+            "--no-lock",
+            "--no-sync",
+        ]
+    )
+    assert code == 0
+    assert (repo / "mise.toml").read_text(encoding="utf-8") == ""
+
+
+def test_interactive_asks_two_things(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = make_repo(tmp_path, {"mise.toml": "\n".join(["a", *block("databricks", "x")]) + "\n"})
+    answers = iter(["sales-etl", "databricks", "y"])
+    asked: list[str] = []
+
+    def fake_input(prompt: str = "") -> str:
+        asked.append(prompt)
+        return next(answers)
+
+    monkeypatch.setattr("builtins.input", fake_input)
+    assert init.main(["--root", str(repo), "--no-lock", "--no-sync"]) == 0
+    assert len(asked) == 3  # 名前・外すスタック・確認
+    assert (repo / "mise.toml").read_text(encoding="utf-8") == "a\n"
+
+
+# ---- 受け入れ条件 6・7: 壊れた印、知らないスタック ----
+
+
+def test_unclosed_marker_fails_without_writing(tmp_path: Path) -> None:
+    good = "\n".join(block("databricks", "x")) + "\n"
+    broken = "\n".join(["a", f"# {START}databricks", "b"]) + "\n"
+    repo = make_repo(tmp_path, {"a.toml": good, "b.toml": broken})
+    with pytest.raises(init.InitError) as e:
+        init.run(repo, "sales-etl", {"databricks"}, lock=False, sync=False)
+    assert "b.toml:2" in str(e.value)
+    assert (repo / "a.toml").read_text(encoding="utf-8") == good
+
+
+def test_mismatched_and_nested_markers_fail() -> None:
+    with pytest.raises(init.InitError):
+        init.blocks_in("\n".join([f"# {START}a", f"# {END}b"]), "f")
+    with pytest.raises(init.InitError):
+        init.blocks_in("\n".join([f"# {START}a", f"# {START}b", f"# {END}b", f"# {END}a"]), "f")
+    with pytest.raises(init.InitError):
+        init.blocks_in(f"# {END}a", "f")
+
+
+def test_unknown_stack_lists_known(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path, {"a.toml": "\n".join(block("databricks", "x")) + "\n"})
+    with pytest.raises(init.InitError) as e:
+        init.run(repo, "sales-etl", {"dbx"}, lock=False, sync=False)
+    assert "databricks" in str(e.value)
+
+
+# ---- 追加: 未コミットの変更があると止まる ----
+
+
+def test_dirty_tree_stops(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path, {"a.toml": "x\n"})
+    (repo / "a.toml").write_text("y\n", encoding="utf-8")
+    with pytest.raises(init.InitError) as e:
+        init.run(repo, "sales-etl", set(), lock=False, sync=False)
+    assert "コミット" in str(e.value)
+
+
+def test_settings_json_is_generated() -> None:
+    """GONE_AFTER に挙げたファイルが実在する（名前の打ち間違いで検査が空振りしないように）。"""
+    for files in init.GONE_AFTER.values():
+        for rel in files:
+            assert (ROOT / rel).is_file(), rel
+    json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))

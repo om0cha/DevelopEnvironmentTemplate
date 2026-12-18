@@ -38,9 +38,11 @@ cdk.out/
 cdk.context.local.json
 packaged*.yaml
 
+# >>> stack:databricks
 # ==== Databricks ====
 .databricks/
 
+# <<< stack:databricks
 # ==== OS / エディタ ====
 .DS_Store
 Thumbs.db

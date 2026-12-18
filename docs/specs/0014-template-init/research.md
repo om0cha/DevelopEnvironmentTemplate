@@ -16,8 +16,8 @@ Databricks に関わる設定は、今は次の場所にある。Databricks の�
 | `scripts/doctor.py` | Databricks CLI の版と、プロファイルの有無を見る | 外す |
 | `.gitignore` | `.databricks/` | 外す |
 | `.env.example` | `DATABRICKS_TOKEN` を置かない旨のコメント | 外す |
-| `README.md` | スタックの表、セットアップ手順（`databricks auth login`）、構成図の `databricks/` | 外す |
-| `AGENTS.md` | 「AWS / Databricks はプロファイル」「AWS や Databricks のリソースを変更しない」 | 外す（Databricks の語だけ） |
+| `README.md` | セットアップ手順（`databricks auth login`）、構成図の `databricks/`（まだないフォルダ） | 手順は外す。構成図からは消す。前提の表の「Databricks」の語は説明なので残す |
+| `AGENTS.md` | 「AWS / Databricks はプロファイル」「AWS や Databricks のリソースを変更しない」 | 残す（文の一部で、行単位の印を付けられない。動作に関わらない） |
 | `pyproject.toml` / `package.json` | `name = "app"` / `devenv-template` | プロジェクト名で書き換える |
 | `src/app/`, `tests/test_smoke.py`, `AGENTS.md`, tdd スキルの eval | パッケージ `app` とそのパス | パッケージ名に合わせて書き換える |
 
