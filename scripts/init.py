@@ -220,7 +220,9 @@ def run(
             [sys.executable, str(root / "scripts" / "agents_sync.py")],
             "エージェントの設定を作り直す",
         )
-    return sorted(changed) + moved
+    # lockfile と生成物も含めて、git から見た変更を返す
+    status = git(root, "status", "--porcelain", "--untracked-files=all")
+    return [line[3:] for line in status.splitlines() if line.strip()] or sorted(changed) + moved
 
 
 def step(root: Path, command: list[str], what: str) -> None:

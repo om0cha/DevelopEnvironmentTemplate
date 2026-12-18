@@ -156,6 +156,15 @@ def test_this_repo_can_drop_each_stack(tmp_path: Path) -> None:
             text=True,
         )
         assert sync.returncode == 0, sync.stdout + sync.stderr
+        # 印の間を消したあとの Python が、整形と lint を通る（空行の残りや未使用の import がない）
+        for args in (["format", "--check"], ["check"]):
+            ruff = subprocess.run(
+                [sys.executable, "-m", "ruff", *args, "--no-cache", "scripts", "tests", "src"],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+            )
+            assert ruff.returncode == 0, ruff.stdout + ruff.stderr
 
 
 def test_this_repo_markers_are_well_formed() -> None:

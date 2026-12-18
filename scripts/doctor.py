@@ -222,8 +222,8 @@ def check_profiles(report: Report) -> None:
                 "エージェントが使うプロファイルは ReadOnly の権限セットか dev アカウントに限る。"
                 "デプロイは CI の OIDC ロールが行う（ADR-0013）",
             )
-
     # >>> stack:databricks
+
     dbx_profile = os.environ.get("DATABRICKS_CONFIG_PROFILE")
     cfg_path = Path(os.environ.get("DATABRICKS_CONFIG_FILE", Path.home() / ".databrickscfg"))
     if dbx_profile:
