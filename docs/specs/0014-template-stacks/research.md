@@ -37,4 +37,4 @@
 
 ## 未解決の疑問
 
-- [ ] `infra/cfn/` のサンプルを素の CloudFormation にするか SAM にするか（案: 素の CloudFormation の S3 バケット 1 つ。SAM の書き方は README に 1 行）
+- [x] `infra/cfn/` のサンプル → 素の CloudFormation の S3 バケット 1 つ。SAM のサンプルは不要（本人の回答, 2026-12-19）
