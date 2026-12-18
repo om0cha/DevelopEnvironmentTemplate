@@ -6,6 +6,7 @@ body:
     attributes:
       value: |
         Issue には「なぜ・何を」だけを書きます。「どう作るか」は `docs/specs/<番号4桁>-<slug>/` に書きます（ADR-0007）。
+        着手時に `spec` スキルが `docs/specs/viewpoints.md` の観点で質問し、回答をこの本文の末尾に「要件の整理」節として書き足します。
   - type: textarea
     id: why
     attributes:

@@ -1,6 +1,6 @@
 ---
 name: spec
-description: GitHub Issue から docs/specs/<番号>-<slug>/ に research.md・spec.md・plan.md・tasks.md を作る。新しい Issue に着手するとき、仕様や受け入れ条件を書くときに使う。
+description: GitHub Issue の要件を質問で整理して Issue に書き戻し、docs/specs/<番号>-<slug>/ に research.md・spec.md・plan.md・tasks.md を作る。新しい Issue に着手するとき、仕様や受け入れ条件を書くときに使う。
 ---
 
 # spec: Issue を仕様とテストリストにする
@@ -11,6 +11,16 @@ description: GitHub Issue から docs/specs/<番号>-<slug>/ に research.md・s
 
 ## 手順
 
+0. **要件の整理**（spec を書く前に必ず行う）
+   - `docs/specs/viewpoints.md` の観点の表を読む（プロジェクトごとに行が違う。スキルの中の例を使わず、表を正とする）
+   - Issue 本文と、Issue にすでにある「要件の整理」節を、観点ごとに照らす
+   - 決めないと受け入れ条件が書けない観点を選び、具体的な質問にして人に返す。**ここで止まり、回答を待つ**
+     - 観点が足りない Issue: 少なくとも 3 つの観点について聞く
+     - 具体的な Issue: 質問は 2 つ以下。聞くことがなければ聞かずに進む
+     - Issue に書いてあることを聞き直さない
+   - 回答を受けたら、Issue 本文の末尾に「### 要件の整理（YYYY-MM-DD）」節を足す。観点ごとに「決まったこと / 未決」の表にする
+     （`gh issue edit <番号> --body-file <ファイル>`。gh が使えなければ、足す節の本文を人に渡す）
+   - 以降の spec は、Issue 本文とこの節だけを根拠にする。どちらにもない前提を足さない
 1. `docs/specs/_template/` を `docs/specs/<番号4桁>-<slug>/` に複製する。slug は Issue タイトルを英小文字とハイフンで 2〜4 語に。雛形の `<番号>` と `<Issue のタイトル>` を埋める
 2. **research.md**: 関係する既存コード・データ・制約・未解決の疑問を書く。推測と事実を分ける
 3. **spec.md**: 次の節を持たせる
@@ -23,6 +33,7 @@ description: GitHub Issue から docs/specs/<番号>-<slug>/ に research.md・s
 
 ## 守ること
 
-- 同じ内容を Issue とファイルの両方に書かない（Issue は「なぜ・何を」、ファイルは「どう」）
+- 同じ内容を Issue とファイルの両方に書かない（Issue は「なぜ・何を」と要件の整理、ファイルは「どう」）
+- 要件の整理の回答は Issue に残す。後から品質改善（retro）のインプットとして読み返すため
 - 受け入れ条件に「適切に」「なるべく」のような判定できない言葉を使わない
 - 小さな変更（`no-spec` ラベル）にはこのスキルを使わない
