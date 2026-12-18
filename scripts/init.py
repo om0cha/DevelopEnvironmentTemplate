@@ -119,14 +119,39 @@ def blocks_in(text: str, where: str) -> list[tuple[str, int, int]]:
 
 
 def strip_stacks(text: str, stacks: set[str], where: str) -> str:
-    """指定したスタックの印の間（印の行を含む）を消す。"""
+    """指定したスタックの印の間（印の行を含む）を消す。
+
+    消した跡で空行が重ならないように、前後の空行の並びのうち短いほうの数だけ、後ろの空行を消す
+    （ファイルの先頭なら後ろの空行を、末尾なら前の空行をすべて消す）。整形の検査を通すため。
+    """
+    lines = text.splitlines(keepends=True)
     drop: set[int] = set()
+
+    def blank_run(indices: range) -> tuple[list[int], bool]:
+        """indices の順に、消さない行のうち空行を集める。ファイルの端まで空行なら True も返す。"""
+        run: list[int] = []
+        for i in indices:
+            if i in drop:
+                continue
+            if lines[i].strip():
+                return run, False
+            run.append(i)
+        return run, True
+
     for name, start, end in blocks_in(text, where):
-        if removed(name, stacks):
-            drop.update(range(start, end + 1))
+        if not removed(name, stacks):
+            continue
+        drop.update(range(start, end + 1))
+        before, at_start = blank_run(range(start - 1, -1, -1))
+        after, at_end = blank_run(range(end + 1, len(lines)))
+        if at_end:
+            drop.update(before + after)
+        elif at_start:
+            drop.update(after)
+        else:
+            drop.update(after[: min(len(before), len(after))])
     if not drop:
         return text
-    lines = text.splitlines(keepends=True)
     return "".join(line for i, line in enumerate(lines) if i not in drop)
 
 

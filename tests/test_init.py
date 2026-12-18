@@ -48,8 +48,13 @@ def make_repo(tmp_path: Path, files: dict[str, str]) -> Path:
 
 def copy_this_repo(tmp_path: Path) -> Path:
     """このリポジトリの git 管理下のファイルだけを複製し、コミットした状態にする。"""
+    # まだコミットしていないファイル（init 直後の新しいパッケージなど）も含める
     listed = subprocess.run(
-        ["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True, text=True
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout
     repo = tmp_path / "copy"
     for rel in filter(None, listed.split("\0")):
@@ -171,6 +176,13 @@ def test_this_repo_can_drop_each_stack(tmp_path: Path) -> None:
                 text=True,
             )
             assert ruff.returncode == 0, ruff.stdout + ruff.stderr
+        yaml = subprocess.run(
+            [sys.executable, "-m", "yamllint", "-f", "parsable", "--strict", "."],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+        )
+        assert yaml.returncode == 0, yaml.stdout + yaml.stderr
 
 
 def test_history_docs_are_not_scanned_for_markers(tmp_path: Path) -> None:
@@ -347,6 +359,8 @@ def test_stacks_toml_bad_path_fails_without_writing(tmp_path: Path, bad: str) ->
     assert (repo / "a.txt").read_text(encoding="utf-8") == other
 
 
+# >>> stack:template
+# テンプレートでだけ成り立つ（派生リポジトリでは init がこのテストを消す）
 def test_github_settings_is_template_only_before_init(tmp_path: Path) -> None:
     def shown(root: Path) -> str:
         proc = subprocess.run(
@@ -362,3 +376,17 @@ def test_github_settings_is_template_only_before_init(tmp_path: Path) -> None:
     repo = copy_this_repo(tmp_path)
     init.run(repo, "sales-etl", set(), lock=False, sync=True)
     assert "is_template" not in shown(repo)
+
+
+# <<< stack:template
+
+
+def test_strip_leaves_no_extra_blank_lines() -> None:
+    middle = "\n".join(["a", "", *block("x", "b"), "", "c"]) + "\n"
+    assert init.strip_stacks(middle, {"x"}, "f") == "a\n\nc\n"
+    head = "\n".join([*block("x", "b"), "", "c"]) + "\n"
+    assert init.strip_stacks(head, {"x"}, "f") == "c\n"
+    tail = "\n".join(["a", "", *block("x", "b")]) + "\n"
+    assert init.strip_stacks(tail, {"x"}, "f") == "a\n"
+    two = "\n".join(["a", "", *block("x", "b"), "", *block("y", "c")]) + "\n"
+    assert init.strip_stacks(two, {"x", "y"}, "f") == "a\n"
