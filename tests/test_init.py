@@ -223,6 +223,21 @@ def test_noninteractive_does_not_ask(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert (repo / "mise.toml").read_text(encoding="utf-8") == ""
 
 
+def test_yes_without_remove_keeps_every_stack(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """--yes は「何も聞かない」。--remove を省いたら何も外さない（CI の init (windows) で聞き返して落ちた）。"""
+    repo = make_repo(tmp_path, {"mise.toml": "\n".join(block("databricks", "x")) + "\n"})
+
+    def no_input(prompt: str = "") -> str:
+        raise AssertionError(f"聞かないはず: {prompt}")
+
+    monkeypatch.setattr("builtins.input", no_input)
+    args = ["--root", str(repo), "--name", "sales-etl", "--yes", "--no-lock", "--no-sync"]
+    assert init.main(args) == 0
+    assert "x" in (repo / "mise.toml").read_text(encoding="utf-8")
+
+
 def test_interactive_asks_two_things(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     repo = make_repo(tmp_path, {"mise.toml": "\n".join(["a", *block("databricks", "x")]) + "\n"})
     answers = iter(["sales-etl", "databricks", "y"])
@@ -407,3 +422,70 @@ def test_no_terminal_input_gives_hint(tmp_path: Path, monkeypatch: pytest.Monkey
 
     monkeypatch.setattr("builtins.input", eof)
     assert init.main(["--root", str(repo), "--no-lock", "--no-sync"]) == 1
+
+
+def test_step_resolves_commands_like_windows_shims(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows の pnpm は pnpm.cmd。名前のまま CreateProcess に渡すと FileNotFoundError になった。"""
+    seen: list[list[str]] = []
+
+    class Done:
+        returncode = 0
+        stdout = ""
+        stderr = ""
+
+    def fake_run(command: list[str], **_: object) -> Done:
+        seen.append(command)
+        return Done()
+
+    def which(name: str) -> str:
+        return rf"C:\tools\{name}.CMD"
+
+    monkeypatch.setattr(init.shutil, "which", which)
+    monkeypatch.setattr(init.subprocess, "run", fake_run)
+    init.step(tmp_path, ["pnpm", "install", "--lockfile-only"], "x")
+    assert seen == [[r"C:\tools\pnpm.CMD", "install", "--lockfile-only"]]
+
+
+def test_step_missing_command_gives_hint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def which(name: str) -> None:
+        return None
+
+    monkeypatch.setattr(init.shutil, "which", which)
+    with pytest.raises(init.InitError) as e:
+        init.step(tmp_path, ["pnpm", "install"], "x")
+    assert "mise install" in str(e.value)
+
+
+def test_step_failure_shows_non_utf8_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """日本語版 Windows では失敗時の出力が cp932 で、UTF-8 で読もうとして落ち、原因が None になった。"""
+    message = "指定されたパスが見つかりません。"
+
+    class Failed:
+        returncode = 1
+        stdout = b""
+        stderr = message.encode("cp932")
+
+    def fake_run(command: list[str], **_: object) -> Failed:
+        return Failed()
+
+    def which(name: str) -> str:
+        return name
+
+    def cp932(_: bool) -> str:
+        return "cp932"
+
+    monkeypatch.setattr(init.shutil, "which", which)
+    monkeypatch.setattr(init.subprocess, "run", fake_run)
+    monkeypatch.setattr(init.locale, "getpreferredencoding", cp932)
+    with pytest.raises(init.InitError) as e:
+        init.step(tmp_path, ["pnpm", "install"], "x")
+    assert message in str(e.value)
+    assert "git checkout ." in str(e.value)
+
+
+def test_decode_keeps_utf8() -> None:
+    assert init.decode("ロック".encode()) == "ロック"

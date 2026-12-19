@@ -218,7 +218,13 @@ def steps() -> list[Step]:
 def git_lines(*args: str) -> list[str]:
     try:
         out = subprocess.run(
-            ["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True
+            ["git", *args],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=True,
         ).stdout
     except (OSError, subprocess.CalledProcessError):
         return []
@@ -371,6 +377,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             indent=2,
         ),
         encoding="utf-8",
+        errors="replace",
     )
 
     for r in ran:

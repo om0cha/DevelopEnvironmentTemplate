@@ -233,6 +233,19 @@ def test_repository_policy_is_in_sync() -> None:
     assert policy.problems() == []
 
 
+def test_policy_writes_lf(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows の write_text は既定で CRLF にする。生成物も改行は LF に固定する。"""
+    settings = tmp_path / "settings.json"
+    settings.write_bytes(policy.CLAUDE_SETTINGS.read_bytes())
+    rules = tmp_path / "rules" / "default.rules"
+    monkeypatch.setattr(policy, "CLAUDE_SETTINGS", settings)
+    monkeypatch.setattr(policy, "CODEX_RULES", rules)
+    policy.write()
+    for path in (settings, rules):
+        assert b"\n" in path.read_bytes()
+        assert b"\r\n" not in path.read_bytes()
+
+
 # ---- github:settings ----
 
 gh_settings = load("github_settings")

@@ -56,6 +56,9 @@
 - **検査を弱めない**: テストの skip、lint 規則の無効化、cdk-nag の acknowledge は、理由をコードと PR に書いたときだけ
 - **生成物を直接編集しない**: `.claude/skills/`, `.codex/rules/`, `cdk.out/`, lockfile。止めるコマンドの正本は `.agents/policy.toml`
 - **Mac と Windows の両方で動かす**: パスは `pathlib` / `path`、改行は LF、シェル固有の構文に頼らない
+  外部コマンドは `shutil.which` で場所を決めてから `subprocess` に渡す（Windows の pnpm などは `.cmd`）。
+  対話するタスクは mise.toml で `interactive = true`。git 管理下のファイルは `newline="\n"` で書く（Windows の既定は CRLF）。
+  子プロセスの出力は `errors="replace"` で読む（日本語版 Windows は cp932 で出すことがある）
 
 ## スタックの前提
 

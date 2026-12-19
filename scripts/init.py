@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import locale
 import re
 import shutil
 import subprocess
@@ -235,7 +236,13 @@ def rename_text(rel: str, text: str, project: str) -> str:
 def git(root: Path, *args: str) -> str:
     try:
         proc = subprocess.run(
-            ["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", check=True
+            ["git", *args],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=True,
         )
     except (OSError, subprocess.CalledProcessError) as e:
         raise InitError(f"git {' '.join(args)} が失敗した: {e}") from e
@@ -346,9 +353,30 @@ def run(
 
 
 def step(root: Path, command: list[str], what: str) -> None:
-    proc = subprocess.run(command, cwd=root, capture_output=True, text=True, encoding="utf-8")
+    # Windows では pnpm などが pnpm.cmd / .ps1 の形で入る。CreateProcess は拡張子を補わないので、
+    # PATHEXT を見る shutil.which で実行ファイルの場所を先に決める（doctor.py と同じ）
+    exe = shutil.which(command[0])
+    if exe is None:
+        raise InitError(
+            f"{what}のに `{command[0]}` が要るが、見つからない。`mise install` のあと `mise run init` で実行する。"
+            "途中まで書き換えたファイルは `git checkout .` と `git clean -fd` で戻せる"
+        )
+    proc = subprocess.run([exe, *command[1:]], cwd=root, capture_output=True, check=False)
     if proc.returncode != 0:
-        raise InitError(f"{what}のに失敗した（{' '.join(command)}）:\n{proc.stdout}{proc.stderr}")
+        output = decode(proc.stdout) + decode(proc.stderr)
+        raise InitError(
+            f"{what}のに失敗した（{' '.join(command)}）:\n{output}"
+            "途中まで書き換えたファイルは `git checkout .` と `git clean -fd` で戻せる"
+        )
+
+
+def decode(data: bytes) -> str:
+    # 日本語版 Windows の cmd.exe やシムは UTF-8 でなく cp932 で出すことがある。
+    # UTF-8 で読めなければ OS の既定の文字コードで読み、それでも読めない字は置き換える
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data.decode(locale.getpreferredencoding(False), errors="replace")
 
 
 # ---- 入口 ----
@@ -369,7 +397,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="テンプレートを自分のプロジェクト用にする")
     parser.add_argument("--name", help="プロジェクト名（英小文字とハイフン。例: sales-etl）")
     parser.add_argument("--remove", help="外すスタック（カンマ区切り）。空なら何も外さない")
-    parser.add_argument("--yes", action="store_true", help="確認せずに実行する")
+    parser.add_argument(
+        "--yes", action="store_true", help="何も聞かずに実行する（--remove を省けば何も外さない）"
+    )
     parser.add_argument("--root", type=Path, default=ROOT, help=argparse.SUPPRESS)
     parser.add_argument("--no-lock", action="store_true", help="uv lock を回さない")
     parser.add_argument("--no-sync", action="store_true", help="agents:sync を回さない")
@@ -383,6 +413,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         raw: str = (
             args.remove
             if args.remove is not None
+            else ""
+            if args.yes  # --yes は何も聞かない。--remove を省けば何も外さない
             else ask(
                 f"外すスタック（{', '.join(sorted(known))}。カンマ区切り、なければ Enter）",
                 "",
