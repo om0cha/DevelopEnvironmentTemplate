@@ -407,3 +407,37 @@ def test_no_terminal_input_gives_hint(tmp_path: Path, monkeypatch: pytest.Monkey
 
     monkeypatch.setattr("builtins.input", eof)
     assert init.main(["--root", str(repo), "--no-lock", "--no-sync"]) == 1
+
+
+def test_step_resolves_commands_like_windows_shims(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows の pnpm は pnpm.cmd。名前のまま CreateProcess に渡すと FileNotFoundError になった。"""
+    seen: list[list[str]] = []
+
+    class Done:
+        returncode = 0
+        stdout = ""
+        stderr = ""
+
+    def fake_run(command: list[str], **_: object) -> Done:
+        seen.append(command)
+        return Done()
+
+    def which(name: str) -> str:
+        return rf"C:\tools\{name}.CMD"
+
+    monkeypatch.setattr(init.shutil, "which", which)
+    monkeypatch.setattr(init.subprocess, "run", fake_run)
+    init.step(tmp_path, ["pnpm", "install", "--lockfile-only"], "x")
+    assert seen == [[r"C:\tools\pnpm.CMD", "install", "--lockfile-only"]]
+
+
+def test_step_missing_command_gives_hint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def which(name: str) -> None:
+        return None
+
+    monkeypatch.setattr(init.shutil, "which", which)
+    with pytest.raises(init.InitError) as e:
+        init.step(tmp_path, ["pnpm", "install"], "x")
+    assert "mise install" in str(e.value)

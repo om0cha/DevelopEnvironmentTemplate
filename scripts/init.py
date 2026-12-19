@@ -346,7 +346,17 @@ def run(
 
 
 def step(root: Path, command: list[str], what: str) -> None:
-    proc = subprocess.run(command, cwd=root, capture_output=True, text=True, encoding="utf-8")
+    # Windows では pnpm などが pnpm.cmd / .ps1 の形で入る。CreateProcess は拡張子を補わないので、
+    # PATHEXT を見る shutil.which で実行ファイルの場所を先に決める（doctor.py と同じ）
+    exe = shutil.which(command[0])
+    if exe is None:
+        raise InitError(
+            f"{what}のに `{command[0]}` が要るが、見つからない。`mise install` のあと `mise run init` で実行する。"
+            "途中まで書き換えたファイルは `git checkout .` と `git clean -fd` で戻せる"
+        )
+    proc = subprocess.run(
+        [exe, *command[1:]], cwd=root, capture_output=True, text=True, encoding="utf-8"
+    )
     if proc.returncode != 0:
         raise InitError(f"{what}のに失敗した（{' '.join(command)}）:\n{proc.stdout}{proc.stderr}")
 
