@@ -26,6 +26,6 @@ Windows 11（日本語版）の実機で `docs/getting-started.md` の手順 1�
 - 初回の目安: 空のフォルダへの `mise install` が 35 秒、キャッシュなしの `setup` が 38 秒、`check` が 36 秒。合わせて約 2 分
 - 空白と日本語を含むパスで `databricks,cdk,cfn` を外して `check` 11/11
 
-Mac（Apple Silicon）の実機で、本人が「Use this template」で作ったリポジトリを clone し、`mise trust` → `mise install` → 対話の `init`（何も外さない）→ `setup` → `check` を通した（2026-12-19）: 15/15、数分以内。
+Mac（Apple Silicon）の実機で、本人が「Use this template」で作ったリポジトリを clone し、`mise trust` → `mise install` → 対話の `init`（何も外さない）→ `setup` → `check` を通した（2026-12-19）: 15/15。シェルの時刻表示は最初から最後まで 23:48 で、全体で約 1 分（ツールのキャッシュあり）。
 このとき uv が mise の Python（3.12.16）でなく 3.12.7 で `.venv` を作ったので、#19 で直した（uv を mise の Python に固定し、doctor がずれを検出する）。
 同じ #19 で、Python のコードはビルドしない（`src/app` のまま）ことにしたため、init はフォルダと import を変えなくなった。
