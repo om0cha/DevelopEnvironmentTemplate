@@ -436,7 +436,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     for item in changed:
         print(f"  {item}")
     print(
-        "次に `mise install` → `mise run setup` → `mise run check` を実行し、結果をコミットしてください"
+        "次に `mise run setup` → `mise run doctor` → `mise run check` を実行し、"
+        "通ったら変更をコミットしてください（これがプロジェクトの最初のコミットになります）"
     )
     print("やり直すときは `git checkout .` と `git clean -fd` で元に戻せます")
     return 0

@@ -126,9 +126,33 @@ def check_tools(report: Report) -> None:
             )
 
 
+def venv_python_version(venv: Path) -> str | None:
+    """.venv の Python の版。pyvenv.cfg は uv だと "3.12" のように略すことがあるので、実際に起動して聞く。"""
+    for exe in (venv / "bin" / "python", venv / "Scripts" / "python.exe"):
+        if exe.is_file():
+            out = run(str(exe), "-c", "import platform; print(platform.python_version())")
+            return out or None
+    return None
+
+
+def mise_python_version() -> str | None:
+    out = run("mise", "current", "python")
+    return first_version(out) if out else None
+
+
 def check_setup(report: Report) -> None:
-    if not (ROOT / ".venv").is_dir():
+    venv = ROOT / ".venv"
+    if not venv.is_dir():
         report.error("Python の仮想環境（.venv）がない", "`mise run setup`")
+    else:
+        # uv が mise の Python でなく別の Python（uv が自分で入れたものなど）で .venv を作ると、
+        # CI とパッチ版がずれる。doctor 自身は .venv の Python で動くので、mise に版を聞く
+        have, want = venv_python_version(venv), mise_python_version()
+        if have is not None and want is not None and have != want:
+            report.error(
+                f".venv の Python が mise の Python と違う（.venv {have}, mise {want}）",
+                "`.venv` フォルダを消してから `mise run setup`",
+            )
     if not (ROOT / "node_modules").is_dir():
         report.error("Node の依存（node_modules）がない", "`mise run setup`")
 

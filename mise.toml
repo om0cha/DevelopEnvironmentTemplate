@@ -31,6 +31,10 @@ gitleaks = "8.30.1"
 
 # uv sync が作る .venv を自動で有効にする（.venv がなければ何もしない）
 _.python.venv = { path = ".venv", create = false }
+# uv は既定で、自分で入れた Python を PATH 上の Python より優先する。
+# mise が入れた Python（CI と同じ版）だけを使わせ、uv が別の Python を落としてこないようにする
+UV_PYTHON_PREFERENCE = "only-system"
+UV_PYTHON_DOWNLOADS = "never"
 # .env があれば読み込み、タスク出力では値を伏せる
 _.file = { path = ".env", redact = true }
 
