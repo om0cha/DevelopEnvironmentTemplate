@@ -23,14 +23,24 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent
 
 START = ">>> stack:"
 END = "<<< stack:"
-MARKER = re.compile(r"(>>>|<<<) stack:([a-z0-9][a-z0-9-]*)")
+LINE = "stack-line:"
+# スタック名はカンマで列べられる（列べたスタックをすべて外したときだけ消える）
+_NAMES = r"[a-z0-9][a-z0-9-]*(?:,[a-z0-9][a-z0-9-]*)*"
+MARKER = re.compile(rf"(>>>|<<<) stack:({_NAMES})")
+LINE_MARKER = re.compile(rf"stack-line:({_NAMES})")
+# init がいつも外すスタック。テンプレートだけに要るもの（Template repository の設定など）に付ける
+TEMPLATE = "template"
+# ファイルやディレクトリを丸ごと消すときの一覧（スタック名 → paths）
+STACKS_FILE = "stacks.toml"
 
 # テンプレートの今の名前。init はこれを新しい名前に置き換える
 OLD_PACKAGE = "app"
@@ -66,11 +76,22 @@ class InitError(Exception):
 
 
 def blocks_in(text: str, where: str) -> list[tuple[str, int, int]]:
-    """印の組（スタック名, 開始行, 終了行。0 始まり）を返す。壊れていれば InitError。"""
+    """印の組（スタック名, 開始行, 終了行。0 始まり）を返す。壊れていれば InitError。
+
+    スタック名はカンマ区切りのまま返す（`cdk,cfn`）。1 行の印は開始行と終了行が同じ組になる。
+    """
     found: list[tuple[str, int, int]] = []
     open_name: str | None = None
     open_line = 0
     for i, line in enumerate(text.splitlines()):
+        single = LINE_MARKER.search(line)
+        if single:
+            if open_name is not None:
+                raise InitError(
+                    f"{where}:{i + 1}: `{open_name}` の印（{open_line + 1} 行目）の中に 1 行の印がある"
+                )
+            found.append((single.group(1), i, i))
+            continue
         m = MARKER.search(line)
         if not m:
             continue
@@ -98,15 +119,82 @@ def blocks_in(text: str, where: str) -> list[tuple[str, int, int]]:
 
 
 def strip_stacks(text: str, stacks: set[str], where: str) -> str:
-    """指定したスタックの印の間（印の行を含む）を消す。"""
+    """指定したスタックの印の間（印の行を含む）を消す。
+
+    消した跡で空行が重ならないように、前後の空行の並びのうち短いほうの数だけ、後ろの空行を消す
+    （ファイルの先頭なら後ろの空行を、末尾なら前の空行をすべて消す）。整形の検査を通すため。
+    """
+    lines = text.splitlines(keepends=True)
     drop: set[int] = set()
+
+    def blank_run(indices: range) -> tuple[list[int], bool]:
+        """indices の順に、消さない行のうち空行を集める。ファイルの端まで空行なら True も返す。"""
+        run: list[int] = []
+        for i in indices:
+            if i in drop:
+                continue
+            if lines[i].strip():
+                return run, False
+            run.append(i)
+        return run, True
+
     for name, start, end in blocks_in(text, where):
-        if name in stacks:
-            drop.update(range(start, end + 1))
+        if not removed(name, stacks):
+            continue
+        drop.update(range(start, end + 1))
+        before, at_start = blank_run(range(start - 1, -1, -1))
+        after, at_end = blank_run(range(end + 1, len(lines)))
+        if at_end:
+            drop.update(before + after)
+        elif at_start:
+            drop.update(after)
+        else:
+            drop.update(after[: min(len(before), len(after))])
     if not drop:
         return text
-    lines = text.splitlines(keepends=True)
     return "".join(line for i, line in enumerate(lines) if i not in drop)
+
+
+def names(name: str) -> set[str]:
+    return set(name.split(","))
+
+
+def removed(name: str, stacks: set[str]) -> bool:
+    """`cdk,cfn` のような名前の印が、外すスタックの集まりで消えるか（template はいつも消える）。"""
+    return names(name) <= stacks | {TEMPLATE}
+
+
+def stack_paths(texts: dict[str, str]) -> dict[str, list[str]]:
+    """stacks.toml の「スタック名 → 丸ごと消すパス」。形が違えば InitError。"""
+    raw = texts.get(STACKS_FILE)
+    if raw is None:
+        return {}
+    try:
+        data = tomllib.loads(raw)
+    except tomllib.TOMLDecodeError as e:
+        raise InitError(f"{STACKS_FILE} を読めない: {e}") from e
+    table: dict[str, list[str]] = {}
+    for name, value in data.items():
+        paths: object = (
+            cast("dict[str, object]", value).get("paths") if isinstance(value, dict) else None
+        )
+        if not re.fullmatch(_NAMES, name) or not isinstance(paths, list):
+            raise InitError(
+                f"{STACKS_FILE} の `[{name}]` は `paths = [...]` を持つスタック名の表にする"
+            )
+        table[name] = [str(p) for p in cast("list[object]", paths)]
+    return table
+
+
+def checked_path(root: Path, rel: str) -> Path:
+    """stacks.toml のパスを、リポジトリの中に実在するものに限る。"""
+    path = (root / rel).resolve()
+    if Path(rel).is_absolute() or not path.is_relative_to(root.resolve()) or not path.exists():
+        raise InitError(
+            f"{STACKS_FILE} のパス `{rel}` がない、またはリポジトリの外を指している。"
+            "リポジトリ直下からの相対パスで、実在するものを書く"
+        )
+    return path
 
 
 # ---- 名前 ----
@@ -155,11 +243,14 @@ def git(root: Path, *args: str) -> str:
 
 
 def tracked_texts(root: Path) -> dict[str, str]:
-    """git 管理下の文字列ファイル（パス → 内容）。読めないもの（画像など）は飛ばす。"""
+    """git 管理下の文字列ファイル（パス → 内容）。読めないもの（画像など）は飛ばす。
+
+    判断の経緯の記録（HISTORY）は印の説明を文字どおりに含むことがあるので、対象にしない。
+    """
     texts: dict[str, str] = {}
     for rel in filter(None, git(root, "ls-files", "-z").split("\0")):
         path = root / rel
-        if not path.is_file():
+        if rel.startswith(HISTORY) or not path.is_file():
             continue
         try:
             texts[rel] = path.read_bytes().decode("utf-8")
@@ -170,9 +261,16 @@ def tracked_texts(root: Path) -> dict[str, str]:
 
 def find_stacks(root: Path) -> set[str]:
     """リポジトリにある印のスタック名。印が壊れていれば InitError。"""
-    return {
-        name for rel, text in tracked_texts(root).items() for name, _, _ in blocks_in(text, rel)
+    return known_stacks(tracked_texts(root))
+
+
+def known_stacks(texts: dict[str, str]) -> set[str]:
+    """印と stacks.toml に出てくるスタック名（template を除く）。印が壊れていれば InitError。"""
+    found = {
+        n for rel, text in texts.items() for name, _, _ in blocks_in(text, rel) for n in names(name)
     }
+    found |= {n for name in stack_paths(texts) for n in names(name)}
+    return found - {TEMPLATE}
 
 
 def run(
@@ -186,7 +284,9 @@ def run(
         )
 
     texts = tracked_texts(root)
-    known = {name for rel, text in texts.items() for name, _, _ in blocks_in(text, rel)}
+    known = known_stacks(texts)
+    if TEMPLATE in remove:
+        raise InitError(f"`{TEMPLATE}` は init がいつも外すので、選べない")
     unknown = remove - known
     if unknown:
         raise InitError(
@@ -194,13 +294,31 @@ def run(
             f"外せるのは {', '.join(sorted(known)) or '（なし）'}"
         )
 
-    # すべて計算してから書く（途中で失敗して半端に書き換わらないように）
+    # すべて計算し、確かめてから書く（途中で失敗して半端に書き換わらないように）
+    doomed = [
+        checked_path(root, rel)
+        for name, paths in stack_paths(texts).items()
+        for rel in paths
+        if removed(name, remove)
+    ]
+
+    def gone(rel: str) -> bool:
+        path = (root / rel).resolve()
+        return any(path == d or path.is_relative_to(d) for d in doomed)
+
     changed: dict[str, str] = {}
     for rel, text in texts.items():
+        if gone(rel):
+            continue
         new = rename_text(rel, strip_stacks(text, remove, rel), project)
         if new != text:
             changed[rel] = new
 
+    for path in doomed:
+        if path.is_dir():
+            shutil.rmtree(path)
+        elif path.exists():
+            path.unlink()
     for rel, text in changed.items():
         with (root / rel).open("w", encoding="utf-8", newline="") as f:
             f.write(text)
@@ -214,6 +332,8 @@ def run(
 
     if lock:
         step(root, ["uv", "lock"], "uv.lock を作り直す")
+        if (root / "pnpm-lock.yaml").exists():
+            step(root, ["pnpm", "install", "--lockfile-only"], "pnpm-lock.yaml を作り直す")
     if sync:
         step(
             root,
@@ -235,7 +355,13 @@ def step(root: Path, command: list[str], what: str) -> None:
 
 
 def ask(prompt: str, default: str, read: Callable[[str], str]) -> str:
-    answer = read(f"{prompt} [{default}]: " if default else f"{prompt}: ").strip()
+    try:
+        answer = read(f"{prompt} [{default}]: " if default else f"{prompt}: ").strip()
+    except EOFError as e:
+        raise InitError(
+            "入力を読めない（端末につながっていない）。"
+            "`mise run init -- --name <名前> --remove <スタック> --yes` のように引数で渡す"
+        ) from e
     return answer or default
 
 

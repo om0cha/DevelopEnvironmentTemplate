@@ -1,7 +1,12 @@
 # cfn-lint の設定。`mise run check` から呼ぶ（CDK の synth の後）。
-# 手書きの CloudFormation テンプレートを置くときは infra/cfn/ に置き、ここに追加する:
-#   - infra/cfn/**/*.yaml
+# CDK の出力にもかける: 型や cdk-nag では拾えない「synth は通るがデプロイで落ちる」誤りを拾うため（Issue #14）
 templates:
+  # >>> stack:cdk
   - infra/cdk/cdk.out/*.template.json
+  # <<< stack:cdk
+  # >>> stack:cfn
+  # 手書きの CloudFormation / SAM のテンプレート
+  - infra/cfn/**/*.yaml
+  # <<< stack:cfn
 regions:
   - ap-northeast-1

@@ -46,8 +46,10 @@ AWS_PAGER = ""
 DATABRICKS_CONFIG_PROFILE = "devenv-dev"
 # <<< stack:databricks
 
+# >>> stack:cdk
 # CDK CLI の利用統計の送信を止める（エージェントの実行が外部通信で止まらないように）
 CDK_DISABLE_CLI_TELEMETRY = "true"
+# <<< stack:cdk
 
 # Windows でも Python の入出力を UTF-8 にする
 PYTHONUTF8 = "1"
@@ -66,6 +68,8 @@ run = [
 [tasks.init]
 description = "テンプレートを自分のプロジェクト用にする（名前と、外すスタックを聞く）"
 run = "python scripts/init.py"
+# 端末の入力をタスクへつなぐ（既定ではつながらず、質問に答えられない）
+interactive = true
 
 [tasks.doctor]
 description = "ツールの版と setup の状態を検査し、直し方を表示する"
@@ -81,12 +85,18 @@ run = "gitleaks git --redact --no-banner"
 
 [tasks.test]
 description = "すべてのテストを実行する"
-depends = ["test:py", "test:cdk"]
+depends = [
+  "test:py",
+  # >>> stack:cdk
+  "test:cdk",
+  # <<< stack:cdk
+]
 
 [tasks."test:py"]
 description = "Python のテスト"
 run = "uv run pytest"
 
+# >>> stack:cdk
 [tasks."test:cdk"]
 description = "CDK アプリの型検査・テスト（assertions とスナップショット）・synth"
 dir = "infra/cdk"
@@ -96,6 +106,7 @@ run = [
   "pnpm run synth --quiet",
 ]
 
+# <<< stack:cdk
 # ---- 品質ゲート（ADR-0011） ----
 
 [tasks.check]
@@ -143,6 +154,7 @@ run = "python scripts/tools_outdated.py"
 [tasks."github:settings"]
 description = "リポジトリ設定（セキュリティ機能・squash のみ・main のルールセット）を表示する。`-- --apply` で人が適用する"
 run = "python scripts/github_settings.py"
+# >>> stack:cdk
 
 # ---- AWS CDK ----
 
@@ -150,3 +162,4 @@ run = "python scripts/github_settings.py"
 description = "CDK CLI を実行する（例: mise run cdk -- diff）"
 dir = "infra/cdk"
 run = "pnpm exec cdk"
+# <<< stack:cdk

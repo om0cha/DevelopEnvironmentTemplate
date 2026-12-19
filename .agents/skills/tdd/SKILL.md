@@ -18,7 +18,7 @@ description: tasks.md のテストリストを 1 つずつ、失敗するテス�
 ## テストの書き方
 
 - Python: `tests/test_<対象>.py`。外部（S3 / Databricks）はモックか一時ディレクトリで置き換える
-- CDK: `infra/cdk/test/*.test.ts`。`Template.fromStack` で性質を確かめる。スナップショットは補助
+- CDK: `infra/cdk/test/*.test.ts`。`Template.fromStack` で性質を確かめる。スナップショットは補助 <!-- stack-line:cdk -->
 - 1 テスト 1 観点。テスト名は受け入れ条件の言葉で書く
 
 ## 守ること

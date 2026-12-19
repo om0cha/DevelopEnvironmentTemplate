@@ -19,6 +19,9 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 
 ## はじめかた
 
+このテンプレートから新しいリポジトリを作るときは、[docs/getting-started.md](docs/getting-started.md) の手順に従ってください（目安 10 分）。
+下はこのリポジトリ自体で作業するときの手順です。
+
 1. mise を入れ、シェルで有効にする
 
    | OS | インストール | 有効化 |
@@ -62,13 +65,13 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 | `mise run check` | すべての検査（lint・型・テスト・synth・cfn-lint・秘密情報）。CI と同じ |
 | `mise run check:fast` | 変更ファイルに関係する軽い検査だけ（数秒）。コミット前に自動で走る |
 | `mise run fmt` | 自動で直せる指摘を直す（整形・import 順など） |
-| `mise run test` | テストだけ（Python と CDK） |
+| `mise run test` | テストだけ |
 | `mise run agents:sync` | `.agents/skills/` を `.claude/skills/` へ複製する |
 | `mise run skills:eval -- <名前>` | スキルを Claude Code / Codex で解かせ、合格率・トークン・時間を測る |
 | `mise run skills:usage` | スキルの利用回数と、使われていないスキル |
 | `mise run github:settings` | リポジトリ設定（セキュリティ機能・main のルールセット）を表示。`-- --apply` で人が適用 |
 | `mise run tools:audit` / `tools:outdated` | mise のツールの脆弱性（OSV.dev）/ 新しい版を確かめる |
-| `mise run cdk -- <args>` | CDK CLI（例: `mise run cdk -- diff`） |
+| `mise run cdk -- <args>` | CDK CLI（例: `mise run cdk -- diff`） <!-- stack-line:cdk --> |
 | `mise run secrets:scan` | git の履歴に秘密情報がないか検査する |
 
 ## 環境変数と秘密情報
@@ -93,8 +96,10 @@ AWS の長期アクセスキーは使いません。`aws sso login` で短命の
 | 対象 | 検査 |
 | --- | --- |
 | Python | ruff（lint / format）, pyright（strict）, pytest + coverage |
-| TypeScript / JSON | biome, tsc, vitest（CDK の assertions とスナップショット） |
-| AWS | cdk synth（cdk-nag の AwsSolutions を含む）, cfn-lint |
+| JSON | biome |
+| TypeScript（CDK） | biome, tsc, vitest（CDK の assertions とスナップショット） <!-- stack-line:cdk --> |
+| AWS（CDK） | cdk synth（cdk-nag の AwsSolutions を含む）, cfn-lint <!-- stack-line:cdk --> |
+| AWS（CloudFormation / SAM） | cfn-lint（`infra/cfn/`） <!-- stack-line:cfn --> |
 | Markdown / YAML / TOML | markdownlint, yamllint, taplo |
 | 秘密情報 | gitleaks（コミット前はステージ済みの変更、`check` では履歴） |
 
@@ -139,14 +144,17 @@ Dependabot が見ない `mise.toml` のツールは、`mise audit` で脆弱性�
 | --- | --- | --- |
 | PR / Issue から Claude に頼む | secret `CLAUDE_CODE_OAUTH_TOKEN`（`claude setup-token`）か `ANTHROPIC_API_KEY` | コメントに `@claude 〇〇して` |
 | PR を Codex にレビューさせる | variable `CODEX_REVIEW=true`、secret `OPENAI_API_KEY` | PR を開くと自動でコメント |
-| PR に `cdk diff` を出す | 下の OIDC スタック、variable `AWS_DIFF_ROLE_ARN`、`AWS_REGION` | CDK を変える PR で自動 |
-| AWS にデプロイする | 下の OIDC スタック、environment `dev` の variable `AWS_DEPLOY_ROLE_ARN`、`AWS_REGION` | Actions → deploy → Run workflow（main のみ） |
+| PR に `cdk diff` を出す | 下の OIDC スタック、variable `AWS_DIFF_ROLE_ARN`、`AWS_REGION` | CDK を変える PR で自動 <!-- stack-line:cdk --> |
+| AWS にデプロイする | 下の OIDC スタック、environment `dev` の variable `AWS_DEPLOY_ROLE_ARN`、`AWS_REGION` | Actions → deploy → Run workflow（main のみ） <!-- stack-line:cdk --> |
 
-AWS を使う場合は、最初に人が一度だけ次を行います（エージェントにはデプロイさせません）。
+<!-- >>> stack:cdk -->
+CDK で AWS にデプロイする場合は、最初に人が一度だけ次を行います（エージェントにはデプロイさせません）。
 
 1. `infra/cdk/cdk.json` の `github:repository` を自分のリポジトリにする（アカウントに GitHub の OIDC プロバイダーが既にあれば `github:oidcProviderArn` も）
 2. `mise run cdk -- bootstrap` と `mise run cdk -- deploy GitHubOidcStack`（管理者のプロファイルで）
 3. 出力された 2 つのロールの ARN を、上の variable に登録する
+
+<!-- <<< stack:cdk -->
 
 ## 設計の考え方
 
@@ -176,7 +184,7 @@ AWS を使う場合は、最初に人が一度だけ次を行います（エー�
 ├── tests/               # Python テスト                                       … P1
 ├── infra/cdk/           # AWS CDK アプリ（TypeScript）                        … P1
 ├── scripts/             # 補助スクリプト（Python, 標準ライブラリのみ）         … P1
-└── infra/cfn/           # 素の CloudFormation テンプレート（必要になったら）  … P3
+└── infra/cfn/           # 素の CloudFormation / SAM テンプレート              … P6
 ```
 
 ## ロードマップ

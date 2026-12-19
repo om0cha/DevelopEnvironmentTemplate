@@ -68,7 +68,9 @@ class Step:
 
 def steps() -> list[Step]:
     py = ("*.py", "pyproject.toml")
+    # >>> stack:cdk
     cdk = ("infra/cdk/*",)
+    # <<< stack:cdk
     return [
         Step(
             name="ruff-lint",
@@ -116,6 +118,7 @@ def steps() -> list[Step]:
             patterns=("*.ts", "*.js", "*.mjs", "*.cjs", "*.json", "*.jsonc"),
             pass_files=True,
         ),
+        # >>> stack:cdk
         Step(
             name="tsc",
             tool="tsc",
@@ -141,14 +144,17 @@ def steps() -> list[Step]:
             cwd=CDK_DIR,
             fast=False,
         ),
+        # <<< stack:cdk
+        # >>> stack:cdk,cfn
         Step(
             name="cfn-lint",
             tool="cfn-lint",
             args=["--format", "parseable"],
-            hint="CloudFormation テンプレートの指摘を、元の CDK コードで直す",
-            patterns=(*cdk, "infra/cfn/*", ".cfnlintrc.yaml"),
+            hint="CloudFormation テンプレートの指摘を直す（CDK の出力なら元の CDK コードで）",
+            patterns=("infra/cdk/*", "infra/cfn/*", ".cfnlintrc.yaml"),
             fast=False,
         ),
+        # <<< stack:cdk,cfn
         Step(
             name="markdownlint",
             tool="markdownlint-cli2",

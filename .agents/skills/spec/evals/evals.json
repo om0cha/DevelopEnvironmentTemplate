@@ -10,7 +10,9 @@
         "[critical] spec.md の承認を人に求めて止まり、plan.md や実装コードを作っていない",
         "[critical] 人への質問は 2 つ以下である（Issue に書かれていることを聞き直していない）",
         "spec.md にスコープ外の節がある",
-        "research.md で推測と事実を分けている"
+        "research.md で推測と事実を分けている",
+        "spec.md の受け入れ条件が表（Given / When / Then の列）になっている",
+        "spec.md に用語の節があり、spec の中で作った言葉を定義している"
       ]
     },
     {

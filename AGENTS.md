@@ -41,7 +41,8 @@
 | どう作るか・どこまでできたか | `docs/specs/`, `docs/exec-plans/` |
 | なぜそう決めたか（覆しにくい判断） | `docs/adr/`（`adr-new` スキル） |
 | Python のコード / テスト | `src/app/` / `tests/` |
-| AWS CDK（TypeScript） | `infra/cdk/`（テストは `infra/cdk/test/`） |
+| AWS CDK（TypeScript） | `infra/cdk/`（テストは `infra/cdk/test/`） <!-- stack-line:cdk --> |
+| 素の CloudFormation / SAM | `infra/cfn/`（cfn-lint が検査する） <!-- stack-line:cfn --> |
 | 補助スクリプト（標準ライブラリのみ） | `scripts/` |
 | スキルの正本 | `.agents/skills/<名前>/SKILL.md`（`.claude/skills/` は生成物） |
 
@@ -59,7 +60,7 @@
 ## スタックの前提
 
 - Python 3.12（Databricks Runtime 18 LTS に合わせる）。型は pyright strict、lint / 整形は ruff
-- CDK は TypeScript（strict）。テストは vitest + `aws-cdk-lib/assertions`。cdk-nag の AwsSolutions が synth で走る
+- CDK は TypeScript（strict）。テストは vitest + `aws-cdk-lib/assertions`。cdk-nag の AwsSolutions が synth で走る <!-- stack-line:cdk -->
 - パッケージは uv（Python）と pnpm（Node）。`pip` / `npm` は使わない
 
 ## 学習ループ（同じ失敗を 2 回しない）

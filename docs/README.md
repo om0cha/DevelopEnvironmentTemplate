@@ -9,6 +9,7 @@
 | [exec-plans/](exec-plans/README.md) | 複数セッションにまたがる作業の実行計画と進捗ログ | 大きい作業を始めるとき |
 | [adr/](adr/README.md) | 後から覆しにくい判断の記録 | そういう判断をしたとき |
 | [references/](references/README.md) | エージェント向けの参考資料（ツールの llms.txt など） | 外部仕様を参照させたいとき |
+| [getting-started.md](getting-started.md) | テンプレートから新しいリポジトリを作る手順 | init や setup の手順を変えたとき |
 
 ## 置き場所の決め方
 

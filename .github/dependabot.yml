@@ -24,7 +24,11 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: npm # pnpm の lockfile も npm として扱われる
-    directories: [/, /infra/cdk]
+    directories:
+      - /
+      # >>> stack:cdk
+      - /infra/cdk
+      # <<< stack:cdk
     schedule:
       interval: monthly
       timezone: Asia/Tokyo

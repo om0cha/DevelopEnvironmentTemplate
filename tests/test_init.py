@@ -10,6 +10,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -48,8 +49,13 @@ def make_repo(tmp_path: Path, files: dict[str, str]) -> Path:
 
 def copy_this_repo(tmp_path: Path) -> Path:
     """このリポジトリの git 管理下のファイルだけを複製し、コミットした状態にする。"""
+    # まだコミットしていないファイル（init 直後の新しいパッケージなど）も含める
     listed = subprocess.run(
-        ["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True, text=True
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout
     repo = tmp_path / "copy"
     for rel in filter(None, listed.split("\0")):
@@ -146,7 +152,13 @@ def test_this_repo_can_drop_each_stack(tmp_path: Path) -> None:
     for stack in sorted(stacks):
         repo = copy_this_repo(tmp_path / stack)
         init.run(repo, "sales-etl", {stack}, lock=False, sync=True)
-        assert stack not in init.find_stacks(repo)
+        left = [
+            (rel, name)
+            for rel, text in init.tracked_texts(repo).items()
+            for name, _, _ in init.blocks_in(text, rel)
+            if init.removed(name, {stack})
+        ]
+        assert left == [], left
         for rel in init.GONE_AFTER.get(stack, ()):
             assert stack not in (repo / rel).read_text(encoding="utf-8"), rel
         sync = subprocess.run(
@@ -165,6 +177,19 @@ def test_this_repo_can_drop_each_stack(tmp_path: Path) -> None:
                 text=True,
             )
             assert ruff.returncode == 0, ruff.stdout + ruff.stderr
+        yaml = subprocess.run(
+            [sys.executable, "-m", "yamllint", "-f", "parsable", "--strict", "."],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+        )
+        assert yaml.returncode == 0, yaml.stdout + yaml.stderr
+
+
+def test_history_docs_are_not_scanned_for_markers(tmp_path: Path) -> None:
+    """spec や ADR が印を説明のために書いても、印として扱わない。"""
+    repo = make_repo(tmp_path, {"docs/specs/0001-x/spec.md": f"`{START}cdk` と書く\n"})
+    assert init.find_stacks(repo) == set()
 
 
 def test_this_repo_markers_are_well_formed() -> None:
@@ -259,3 +284,126 @@ def test_settings_json_is_generated() -> None:
         for rel in files:
             assert (ROOT / rel).is_file(), rel
     json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+
+
+# ---- P6 後半: 複数スタックの印、1 行の印、stacks.toml、template ----
+
+
+def test_multi_stack_block_needs_all_stacks_removed() -> None:
+    text = "\n".join(["a", *block("cdk,cfn", "lint"), "b"]) + "\n"
+    assert init.strip_stacks(text, {"cdk"}, "f") == text
+    assert init.strip_stacks(text, {"cfn"}, "f") == text
+    assert init.strip_stacks(text, {"cdk", "cfn"}, "f") == "a\nb\n"
+
+
+def test_line_marker_drops_only_that_line() -> None:
+    line = f"| CDK | `infra/cdk/` | <!-- {init.LINE}cdk -->"
+    text = "\n".join(["| a | b |", line, "| c | d |"]) + "\n"
+    assert init.strip_stacks(text, {"cdk"}, "f") == "| a | b |\n| c | d |\n"
+    assert init.strip_stacks(text, {"cfn"}, "f") == text
+
+
+def test_template_blocks_are_always_removed(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path, {"a.py": "\n".join(["x = 1", *block("template", "y = 2")]) + "\n"})
+    init.run(repo, "sales-etl", set(), lock=False, sync=False)
+    assert (repo / "a.py").read_text(encoding="utf-8") == "x = 1\n"
+
+
+def test_template_cannot_be_chosen(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path, {"a.py": "\n".join(block("template", "y = 2")) + "\n"})
+    with pytest.raises(init.InitError):
+        init.run(repo, "sales-etl", {"template"}, lock=False, sync=False)
+
+
+def stacks_toml(*tables: tuple[str, list[str]]) -> str:
+    lines: list[str] = []
+    for name, paths in tables:
+        listed = ", ".join(f'"{p}"' for p in paths)
+        lines += block(name, f'["{name}"]', f"paths = [{listed}]")
+    return "\n".join(lines) + "\n"
+
+
+def test_stacks_toml_removes_paths(tmp_path: Path) -> None:
+    repo = make_repo(
+        tmp_path,
+        {
+            "stacks.toml": stacks_toml(
+                ("cdk", ["infra/cdk", ".github/workflows/deploy.yml"]),
+                ("cdk,cfn", [".cfnlintrc.yaml"]),
+            ),
+            "infra/cdk/bin/app.ts": "x\n",
+            ".github/workflows/deploy.yml": "x\n",
+            ".cfnlintrc.yaml": "x\n",
+        },
+    )
+    init.run(repo, "sales-etl", {"cdk"}, lock=False, sync=False)
+    assert not (repo / "infra" / "cdk").exists()
+    assert not (repo / ".github" / "workflows" / "deploy.yml").exists()
+    assert (repo / ".cfnlintrc.yaml").exists()
+    assert "infra/cdk" not in (repo / "stacks.toml").read_text(encoding="utf-8")
+
+
+def test_stacks_toml_stack_counts_as_known(tmp_path: Path) -> None:
+    repo = make_repo(
+        tmp_path, {"stacks.toml": stacks_toml(("cfn", ["infra/cfn"])), "infra/cfn/a.yaml": "x\n"}
+    )
+    assert init.find_stacks(repo) == {"cfn"}
+
+
+@pytest.mark.parametrize("bad", ["infra/none", "../outside", "/etc/passwd"])
+def test_stacks_toml_bad_path_fails_without_writing(tmp_path: Path, bad: str) -> None:
+    other = "\n".join(["a", *block("cdk", "b")]) + "\n"
+    repo = make_repo(tmp_path, {"stacks.toml": stacks_toml(("cdk", [bad])), "a.txt": other})
+    with pytest.raises(init.InitError) as e:
+        init.run(repo, "sales-etl", {"cdk"}, lock=False, sync=False)
+    assert bad in str(e.value)
+    assert (repo / "a.txt").read_text(encoding="utf-8") == other
+
+
+# >>> stack:template
+# テンプレートでだけ成り立つ（派生リポジトリでは init がこのテストを消す）
+def test_github_settings_is_template_only_before_init(tmp_path: Path) -> None:
+    def shown(root: Path) -> str:
+        proc = subprocess.run(
+            [sys.executable, "-c", "import github_settings as g; print('\\n'.join(g.plan('o/r')))"],
+            cwd=root / "scripts",
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return proc.stdout
+
+    assert "is_template = true" in shown(ROOT)
+    repo = copy_this_repo(tmp_path)
+    init.run(repo, "sales-etl", set(), lock=False, sync=True)
+    assert "is_template" not in shown(repo)
+
+
+# <<< stack:template
+
+
+def test_strip_leaves_no_extra_blank_lines() -> None:
+    middle = "\n".join(["a", "", *block("x", "b"), "", "c"]) + "\n"
+    assert init.strip_stacks(middle, {"x"}, "f") == "a\n\nc\n"
+    head = "\n".join([*block("x", "b"), "", "c"]) + "\n"
+    assert init.strip_stacks(head, {"x"}, "f") == "c\n"
+    tail = "\n".join(["a", "", *block("x", "b")]) + "\n"
+    assert init.strip_stacks(tail, {"x"}, "f") == "a\n"
+    two = "\n".join(["a", "", *block("x", "b"), "", *block("y", "c")]) + "\n"
+    assert init.strip_stacks(two, {"x", "y"}, "f") == "a\n"
+
+
+def test_mise_init_task_is_interactive() -> None:
+    """mise は既定ではタスクに端末の入力をつながない。つながないと質問で EOFError になる（Windows で発生）。"""
+    tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    assert tasks["init"].get("interactive") is True
+
+
+def test_no_terminal_input_gives_hint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = make_repo(tmp_path, {"a.toml": "x\n"})
+
+    def eof(prompt: str = "") -> str:
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", eof)
+    assert init.main(["--root", str(repo), "--no-lock", "--no-sync"]) == 1

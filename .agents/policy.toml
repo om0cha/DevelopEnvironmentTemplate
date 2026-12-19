@@ -18,6 +18,7 @@ pattern = ["git", "push", "origin", "main"]
 decision = "forbidden"
 justification = "main へは PR でだけ入れる"
 
+# >>> stack:cdk
 [[rule]]
 pattern = ["cdk", ["deploy", "destroy"]]
 decision = "forbidden"
@@ -38,6 +39,7 @@ pattern = ["mise", "run", "cdk", "--", ["deploy", "destroy"]]
 decision = "forbidden"
 justification = "デプロイと削除は CI か人が行う（cdk synth / diff は可）"
 
+# <<< stack:cdk
 [[rule]]
 pattern = ["aws", "cloudformation", ["deploy", "delete-stack", "execute-change-set"]]
 decision = "forbidden"
@@ -68,8 +70,10 @@ justification = "ブラウザでの認証が要る。人が行う"
 # Codex の prefix_rule では表せない（途中にワイルドカードがある）ので Claude Code だけに入れる型
 [claude_only]
 deny = [
+  # >>> stack:cdk
   "Bash(*cdk deploy*)",
   "Bash(*cdk destroy*)",
+  # <<< stack:cdk
   "Bash(aws * delete-*)",
   "Bash(aws * terminate-*)",
   # >>> stack:databricks
