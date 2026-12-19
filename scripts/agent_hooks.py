@@ -58,6 +58,7 @@ def git(*args: str) -> str:
             capture_output=True,
             text=True,
             encoding="utf-8",
+            errors="replace",
             check=True,
         ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
@@ -171,6 +172,7 @@ def stop_check(event: dict[str, Any]) -> dict[str, Any] | None:
         capture_output=True,
         text=True,
         encoding="utf-8",
+        errors="replace",
         check=False,
     )
     decision, attempts = stop_decision(proc.returncode == 0, proc.stdout + proc.stderr, attempts)

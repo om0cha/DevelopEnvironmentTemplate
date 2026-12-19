@@ -441,3 +441,36 @@ def test_step_missing_command_gives_hint(tmp_path: Path, monkeypatch: pytest.Mon
     with pytest.raises(init.InitError) as e:
         init.step(tmp_path, ["pnpm", "install"], "x")
     assert "mise install" in str(e.value)
+
+
+def test_step_failure_shows_non_utf8_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """日本語版 Windows では失敗時の出力が cp932 で、UTF-8 で読もうとして落ち、原因が None になった。"""
+    message = "指定されたパスが見つかりません。"
+
+    class Failed:
+        returncode = 1
+        stdout = b""
+        stderr = message.encode("cp932")
+
+    def fake_run(command: list[str], **_: object) -> Failed:
+        return Failed()
+
+    def which(name: str) -> str:
+        return name
+
+    def cp932(_: bool) -> str:
+        return "cp932"
+
+    monkeypatch.setattr(init.shutil, "which", which)
+    monkeypatch.setattr(init.subprocess, "run", fake_run)
+    monkeypatch.setattr(init.locale, "getpreferredencoding", cp932)
+    with pytest.raises(init.InitError) as e:
+        init.step(tmp_path, ["pnpm", "install"], "x")
+    assert message in str(e.value)
+    assert "git checkout ." in str(e.value)
+
+
+def test_decode_keeps_utf8() -> None:
+    assert init.decode("ロック".encode()) == "ロック"

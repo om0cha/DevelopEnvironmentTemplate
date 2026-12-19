@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import locale
 import re
 import shutil
 import subprocess
@@ -235,7 +236,13 @@ def rename_text(rel: str, text: str, project: str) -> str:
 def git(root: Path, *args: str) -> str:
     try:
         proc = subprocess.run(
-            ["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", check=True
+            ["git", *args],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=True,
         )
     except (OSError, subprocess.CalledProcessError) as e:
         raise InitError(f"git {' '.join(args)} が失敗した: {e}") from e
@@ -354,11 +361,22 @@ def step(root: Path, command: list[str], what: str) -> None:
             f"{what}のに `{command[0]}` が要るが、見つからない。`mise install` のあと `mise run init` で実行する。"
             "途中まで書き換えたファイルは `git checkout .` と `git clean -fd` で戻せる"
         )
-    proc = subprocess.run(
-        [exe, *command[1:]], cwd=root, capture_output=True, text=True, encoding="utf-8"
-    )
+    proc = subprocess.run([exe, *command[1:]], cwd=root, capture_output=True, check=False)
     if proc.returncode != 0:
-        raise InitError(f"{what}のに失敗した（{' '.join(command)}）:\n{proc.stdout}{proc.stderr}")
+        output = decode(proc.stdout) + decode(proc.stderr)
+        raise InitError(
+            f"{what}のに失敗した（{' '.join(command)}）:\n{output}"
+            "途中まで書き換えたファイルは `git checkout .` と `git clean -fd` で戻せる"
+        )
+
+
+def decode(data: bytes) -> str:
+    # 日本語版 Windows の cmd.exe やシムは UTF-8 でなく cp932 で出すことがある。
+    # UTF-8 で読めなければ OS の既定の文字コードで読み、それでも読めない字は置き換える
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data.decode(locale.getpreferredencoding(False), errors="replace")
 
 
 # ---- 入口 ----

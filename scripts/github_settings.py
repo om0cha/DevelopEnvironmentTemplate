@@ -29,6 +29,7 @@ REQUIRED_CHECKS = [
     "init (without cdk)",
     "init (without cfn)",
     "init (without databricks,cdk,cfn)",
+    "init (windows)",
     # <<< stack:template
     "dependency-review",
     "codeql (python)",
@@ -122,6 +123,7 @@ def gh(*args: str, body: dict[str, Any] | None = None) -> object:
         capture_output=True,
         text=True,
         encoding="utf-8",
+        errors="replace",
         check=False,
     )
     if proc.returncode != 0:
@@ -140,6 +142,7 @@ def current_repo() -> str:
         capture_output=True,
         text=True,
         encoding="utf-8",
+        errors="replace",
         check=False,
     ).stdout.strip()
     if not out:
