@@ -4,12 +4,12 @@
     python scripts/init.py --name sales-etl --remove databricks --yes   # 聞かずに実行する
 
 すること:
-1. プロジェクト名を `pyproject.toml` / `package.json` / README の見出しに入れる
-2. Python のパッケージ名（名前のハイフンを `_` に）に合わせて、パッケージのフォルダと import を変える。
-   uv_build はフォルダを `pyproject.toml` の name から探すため、名前だけ変えるとビルドが失敗する
-3. 外すスタックの「印」の間の行を消す。印は外せる設定の前後に付けたコメントで、
+1. プロジェクト名を `pyproject.toml` / `package.json` / README の見出しに入れる。
+   Python のコードは `src/app/` と `import app` のまま変えない。プロジェクトはビルドしない
+   （pyproject に `[build-system]` がない）ので、名前とフォルダを揃える必要がない（Issue #19）
+2. 外すスタックの「印」の間の行を消す。印は外せる設定の前後に付けたコメントで、
    開始は `>>> stack:` に、終了は `<<< stack:` にスタック名を続ける。コメント記号は問わない
-4. `uv lock` と `agents_sync.py` で lockfile とエージェントの設定を作り直す
+3. `uv lock` と `agents_sync.py` で lockfile とエージェントの設定を作り直す
 
 印はすべて先に検査し、壊れていれば何も書かずに失敗する。git 管理下のファイルだけを触るので、
 結果が気に入らなければ `git checkout .` と `git clean -fd` で戻せる。標準ライブラリだけで書く。
@@ -44,7 +44,7 @@ TEMPLATE = "template"
 STACKS_FILE = "stacks.toml"
 
 # テンプレートの今の名前。init はこれを新しい名前に置き換える
-OLD_PACKAGE = "app"
+OLD_PYPROJECT_NAME = "app"
 OLD_NPM_NAME = "devenv-template"
 OLD_TITLE = "DevelopEnvironmentTemplate"
 
@@ -54,8 +54,6 @@ PROJECT_NAME = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 HISTORY = ("docs/adr/", "docs/specs/")
 # 生成物。init のあとに作り直すので、ここでは触らない
 GENERATED = ("uv.lock", "pnpm-lock.yaml")
-# Python のコードとして import を置き換える場所
-PYTHON_DIRS = ("src/", "tests/")
 
 # スタックを外したあと、その名前が残っていてはいけないファイル（テストで確かめる）
 GONE_AFTER: dict[str, tuple[str, ...]] = {
@@ -201,32 +199,27 @@ def checked_path(root: Path, rel: str) -> Path:
 # ---- 名前 ----
 
 
-def package_name(project: str) -> str:
+def check_name(project: str) -> None:
     if not PROJECT_NAME.match(project):
         raise InitError(
             f"プロジェクト名 `{project}` は使えない。英小文字で始め、英小文字・数字・ハイフンだけにする"
             "（例: sales-etl）"
         )
-    return project.replace("-", "_")
 
 
 def rename_text(rel: str, text: str, project: str) -> str:
     """1 ファイル分の名前の置き換え。rel は `/` 区切りのリポジトリ内のパス。"""
     if rel.startswith(HISTORY) or rel in GENERATED:
         return text
-    pkg = package_name(project)
-    text = text.replace(f"src/{OLD_PACKAGE}/", f"src/{pkg}/")
+    check_name(project)
     if rel == "pyproject.toml":
         text = re.sub(
-            rf'^name = "{OLD_PACKAGE}"$', f'name = "{project}"', text, count=1, flags=re.M
+            rf'^name = "{OLD_PYPROJECT_NAME}"$', f'name = "{project}"', text, count=1, flags=re.M
         )
     elif rel == "package.json":
         text = text.replace(f'"name": "{OLD_NPM_NAME}"', f'"name": "{project}"', 1)
     elif rel == "README.md":
         text = re.sub(rf"^# {OLD_TITLE}$", f"# {project}", text, count=1, flags=re.M)
-    elif rel.endswith(".py") and rel.startswith(PYTHON_DIRS):
-        text = re.sub(rf"\b(import|from) {OLD_PACKAGE}\b", rf"\1 {pkg}", text)
-        text = re.sub(rf"(?<![\w.]){OLD_PACKAGE}\.(?=\w)", f"{pkg}.", text)
     return text
 
 
@@ -284,7 +277,7 @@ def run(
     root: Path, project: str, remove: set[str], *, lock: bool = True, sync: bool = True
 ) -> list[str]:
     """init の本体。変えたファイルの一覧を返す。"""
-    pkg = package_name(project)
+    check_name(project)
     if git(root, "status", "--porcelain").strip():
         raise InitError(
             "未コミットの変更がある。init は git で戻せる状態から始めるので、先にコミットする"
@@ -329,13 +322,6 @@ def run(
     for rel, text in changed.items():
         with (root / rel).open("w", encoding="utf-8", newline="") as f:
             f.write(text)
-    moved: list[str] = []
-    old_dir, new_dir = root / "src" / OLD_PACKAGE, root / "src" / pkg
-    if pkg != OLD_PACKAGE and old_dir.is_dir():
-        if new_dir.exists():
-            raise InitError(f"src/{pkg}/ がすでにある。消すか別の名前にする")
-        shutil.move(str(old_dir), str(new_dir))
-        moved.append(f"src/{OLD_PACKAGE}/ → src/{pkg}/")
 
     if lock:
         step(root, ["uv", "lock"], "uv.lock を作り直す")
@@ -349,7 +335,7 @@ def run(
         )
     # lockfile と生成物も含めて、git から見た変更を返す
     status = git(root, "status", "--porcelain", "--untracked-files=all")
-    return [line[3:] for line in status.splitlines() if line.strip()] or sorted(changed) + moved
+    return [line[3:] for line in status.splitlines() if line.strip()] or sorted(changed)
 
 
 def step(root: Path, command: list[str], what: str) -> None:
@@ -409,7 +395,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         known = find_stacks(root)
         project: str = args.name or ask("プロジェクト名（例: sales-etl）", root.name.lower(), input)
-        package_name(project)
+        check_name(project)
         raw: str = (
             args.remove
             if args.remove is not None
@@ -422,7 +408,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         remove = {s.strip() for s in raw.split(",") if s.strip()}
-        print(f"プロジェクト名: {project}（Python パッケージ: {package_name(project)}）")
+        print(f"プロジェクト名: {project}")
         print(f"外すスタック: {', '.join(sorted(remove)) or 'なし'}")
         if not args.yes and ask("実行しますか (y/N)", "", input).lower() not in ("y", "yes"):
             print("やめました")

@@ -35,7 +35,7 @@ mise run init       # プロジェクト名と、外すスタックを聞かれ�
 
 | 質問 | 答え方 |
 | --- | --- |
-| プロジェクト名 | 英小文字とハイフン（例: `sales-etl`）。Python のパッケージ名は `sales_etl` になる |
+| プロジェクト名 | 英小文字とハイフン（例: `sales-etl`）。README の見出しと `pyproject.toml` / `package.json` の名前になる。Python のコードは `src/app/` のまま |
 | 外すスタック | 使わないものをカンマ区切りで（例: `databricks,cfn`）。全部使うなら Enter |
 
 外せるスタックは次の 3 つです。どれを外しても `mise run check` は通ります。
