@@ -355,7 +355,13 @@ def step(root: Path, command: list[str], what: str) -> None:
 
 
 def ask(prompt: str, default: str, read: Callable[[str], str]) -> str:
-    answer = read(f"{prompt} [{default}]: " if default else f"{prompt}: ").strip()
+    try:
+        answer = read(f"{prompt} [{default}]: " if default else f"{prompt}: ").strip()
+    except EOFError as e:
+        raise InitError(
+            "入力を読めない（端末につながっていない）。"
+            "`mise run init -- --name <名前> --remove <スタック> --yes` のように引数で渡す"
+        ) from e
     return answer or default
 
 

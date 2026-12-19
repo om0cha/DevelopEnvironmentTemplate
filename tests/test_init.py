@@ -10,6 +10,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -390,3 +391,19 @@ def test_strip_leaves_no_extra_blank_lines() -> None:
     assert init.strip_stacks(tail, {"x"}, "f") == "a\n"
     two = "\n".join(["a", "", *block("x", "b"), "", *block("y", "c")]) + "\n"
     assert init.strip_stacks(two, {"x", "y"}, "f") == "a\n"
+
+
+def test_mise_init_task_is_interactive() -> None:
+    """mise は既定ではタスクに端末の入力をつながない。つながないと質問で EOFError になる（Windows で発生）。"""
+    tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    assert tasks["init"].get("interactive") is True
+
+
+def test_no_terminal_input_gives_hint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = make_repo(tmp_path, {"a.toml": "x\n"})
+
+    def eof(prompt: str = "") -> str:
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", eof)
+    assert init.main(["--root", str(repo), "--no-lock", "--no-sync"]) == 1

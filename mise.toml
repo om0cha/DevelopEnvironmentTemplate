@@ -68,6 +68,8 @@ run = [
 [tasks.init]
 description = "テンプレートを自分のプロジェクト用にする（名前と、外すスタックを聞く）"
 run = "python scripts/init.py"
+# 端末の入力をタスクへつなぐ（既定ではつながらず、質問に答えられない）
+interactive = true
 
 [tasks.doctor]
 description = "ツールの版と setup の状態を検査し、直し方を表示する"
