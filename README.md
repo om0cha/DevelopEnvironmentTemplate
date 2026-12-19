@@ -197,7 +197,7 @@ CDK で AWS にデプロイする場合は、最初に人が一度だけ次を�
 | P3 | 品質ゲート（`mise run check:fast` / `check`, prek, gitleaks） | 完了 |
 | P4 | エージェント層（AGENTS.md, skills と eval, hooks, MCP 切替） | 完了（実走確認は手元で） |
 | P5 | ワークフローと CI/CD（P5-1: CI とセキュリティ / P5-2: 開発フロー） | 完了 |
-| P6 | テンプレート化と配布（Template repository, Copier） | 未着手 |
+| P6 | テンプレート化と配布（Template repository, `mise run init` でスタックを選ぶ） | 完了 |
 | P7 | 自律実行サンドボックス（Dev Container） | 未着手 |
 
 ## ライセンス
