@@ -397,7 +397,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="テンプレートを自分のプロジェクト用にする")
     parser.add_argument("--name", help="プロジェクト名（英小文字とハイフン。例: sales-etl）")
     parser.add_argument("--remove", help="外すスタック（カンマ区切り）。空なら何も外さない")
-    parser.add_argument("--yes", action="store_true", help="確認せずに実行する")
+    parser.add_argument(
+        "--yes", action="store_true", help="何も聞かずに実行する（--remove を省けば何も外さない）"
+    )
     parser.add_argument("--root", type=Path, default=ROOT, help=argparse.SUPPRESS)
     parser.add_argument("--no-lock", action="store_true", help="uv lock を回さない")
     parser.add_argument("--no-sync", action="store_true", help="agents:sync を回さない")
@@ -411,6 +413,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         raw: str = (
             args.remove
             if args.remove is not None
+            else ""
+            if args.yes  # --yes は何も聞かない。--remove を省けば何も外さない
             else ask(
                 f"外すスタック（{', '.join(sorted(known))}。カンマ区切り、なければ Enter）",
                 "",

@@ -223,6 +223,21 @@ def test_noninteractive_does_not_ask(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert (repo / "mise.toml").read_text(encoding="utf-8") == ""
 
 
+def test_yes_without_remove_keeps_every_stack(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """--yes は「何も聞かない」。--remove を省いたら何も外さない（CI の init (windows) で聞き返して落ちた）。"""
+    repo = make_repo(tmp_path, {"mise.toml": "\n".join(block("databricks", "x")) + "\n"})
+
+    def no_input(prompt: str = "") -> str:
+        raise AssertionError(f"聞かないはず: {prompt}")
+
+    monkeypatch.setattr("builtins.input", no_input)
+    args = ["--root", str(repo), "--name", "sales-etl", "--yes", "--no-lock", "--no-sync"]
+    assert init.main(args) == 0
+    assert "x" in (repo / "mise.toml").read_text(encoding="utf-8")
+
+
 def test_interactive_asks_two_things(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     repo = make_repo(tmp_path, {"mise.toml": "\n".join(["a", *block("databricks", "x")]) + "\n"})
     answers = iter(["sales-etl", "databricks", "y"])
