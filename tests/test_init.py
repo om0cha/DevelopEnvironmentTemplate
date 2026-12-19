@@ -18,7 +18,7 @@ import pytest
 import init
 
 ROOT = Path(__file__).resolve().parent.parent
-OLD = init.OLD_PACKAGE
+OLD = "app"
 START, END = init.START, init.END
 
 
@@ -91,20 +91,19 @@ def test_markers_work_with_any_comment_syntax() -> None:
     assert init.strip_stacks("\n".join([*lines, "z"]), {"databricks"}, "f") == "z"
 
 
-def test_package_name() -> None:
-    assert init.package_name("sales-etl") == "sales_etl"
+def test_check_name() -> None:
+    init.check_name("sales-etl")
     for bad in ("Sales", "1etl", "sales_etl", "sales--etl", "", "-a"):
         with pytest.raises(init.InitError):
-            init.package_name(bad)
+            init.check_name(bad)
 
 
-def test_rename_python_and_paths() -> None:
-    py = f"import {OLD}\nfrom {OLD}.core import f\n\nv = {OLD}.__version__\nmy{OLD} = 1\n"
-    assert init.rename_text("tests/test_x.py", py, "sales-etl") == (
-        "import sales_etl\nfrom sales_etl.core import f\n\nv = sales_etl.__version__\nmyapp = 1\n"
-    )
-    md = f"| コード | `src/{OLD}/` |\n"
-    assert init.rename_text("AGENTS.md", md, "sales-etl") == "| コード | `src/sales_etl/` |\n"
+def test_python_package_and_imports_are_kept() -> None:
+    """ビルドしない（pyproject に [build-system] がない）ので、src/app も import app もそのまま（Issue #19）。"""
+    py = "import app\nfrom app.core import f\n"
+    assert init.rename_text("tests/test_x.py", py, "sales-etl") == py
+    md = "| コード | `src/app/` |\n"
+    assert init.rename_text("AGENTS.md", md, "sales-etl") == md
 
 
 def test_rename_project_files() -> None:
@@ -138,9 +137,10 @@ def test_run_on_small_repo(tmp_path: Path) -> None:
         },
     )
     init.run(repo, "sales-etl", {"databricks"}, lock=False, sync=False)
-    assert not (repo / "src" / OLD).exists()
-    assert (repo / "src" / "sales_etl" / "__init__.py").is_file()
-    assert "import sales_etl" in (repo / "tests" / "test_smoke.py").read_text(encoding="utf-8")
+    assert (repo / "src" / OLD / "__init__.py").is_file()
+    assert not (repo / "src" / "sales_etl").exists()
+    assert f"import {OLD}" in (repo / "tests" / "test_smoke.py").read_text(encoding="utf-8")
+    assert 'name = "sales-etl"' in (repo / "pyproject.toml").read_text(encoding="utf-8")
     assert (repo / "mise.toml").read_text(encoding="utf-8") == "[tools]\nuv = '1'\n"
 
 
@@ -489,3 +489,26 @@ def test_step_failure_shows_non_utf8_output(
 
 def test_decode_keeps_utf8() -> None:
     assert init.decode("ロック".encode()) == "ロック"
+
+
+def test_template_python_code_is_not_built() -> None:
+    """init が src/app を変えなくてよい前提（Issue #19）。ビルドすると uv_build が name と同じフォルダを探す。"""
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert "build-system" not in pyproject
+    assert pyproject["tool"]["uv"]["package"] is False
+    assert "src" in pyproject["tool"]["pytest"]["ini_options"]["pythonpath"]
+
+
+def test_rename_handles_crlf() -> None:
+    """Windows で git の autocrlf により CRLF で取り出したファイルでも名前を入れる（CI の init (windows) で落ちた）。"""
+    assert init.rename_text("pyproject.toml", f'[project]\r\nname = "{OLD}"\r\n', "sales-etl") == (
+        '[project]\r\nname = "sales-etl"\r\n'
+    )
+    assert init.rename_text(
+        "README.md", "# DevelopEnvironmentTemplate\r\n\r\nx\r\n", "sales-etl"
+    ) == ("# sales-etl\r\n\r\nx\r\n")
+
+
+def test_strip_stacks_handles_crlf() -> None:
+    text = "\r\n".join(["a", *block("databricks", "x"), "b", ""])
+    assert init.strip_stacks(text, {"databricks"}, "f") == "a\r\nb\r\n"

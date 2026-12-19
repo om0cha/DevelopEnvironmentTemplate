@@ -1,7 +1,7 @@
 [project]
 name = "app"
 version = "0.1.0"
-description = "Python application package of this template (rename with `mise run init` in P6)"
+description = "Python code of this template (src/app)"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = []
@@ -17,18 +17,17 @@ dev = [
   "zizmor==1.33.1",
 ]
 
-[build-system]
-requires = ["uv_build>=0.13,<0.14"]
-build-backend = "uv_build"
-
 [tool.uv]
+# このプロジェクトは wheel にしない。コードは src/ のファイルのまま Lambda の zip や Databricks に置く。
+# uv は依存だけを .venv に入れる。wheel が要るときは [build-system] を足す（Issue #19）
+package = false
 # Python 本体は mise が入れる。uv にはダウンロードさせない
 python-downloads = "never"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# scripts/ の補助スクリプト同士の import（agents_sync → agent_policy）をテストでも解決する
-pythonpath = ["scripts"]
+# src/ のコード（import app）と scripts/ の補助スクリプトを、インストールせずにテストから import する
+pythonpath = ["src", "scripts"]
 addopts = ["-q", "--strict-markers", "--cov", "--cov-report=term-missing:skip-covered"]
 
 [tool.coverage.run]

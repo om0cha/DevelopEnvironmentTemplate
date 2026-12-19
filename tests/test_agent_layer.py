@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import platform
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
@@ -309,3 +310,42 @@ def test_stop_decision_keeps_only_the_tail_of_long_output() -> None:
     decision, _ = hooks.stop_decision(False, "x" * 10_000 + "END", 0)
     assert decision is not None and decision["reason"].endswith("END")
     assert len(decision["reason"]) < hooks.MAX_REASON_CHARS + 200
+
+
+# ---- doctor: .venv の Python ----
+
+
+def test_venv_python_version_asks_the_interpreter(tmp_path: Path) -> None:
+    """uv の pyvenv.cfg は版を "3.12" と略すことがあるので、.venv の Python に聞く。"""
+    venv = tmp_path / ".venv"
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(venv)], check=True)
+    assert doctor.venv_python_version(venv) == platform.python_version()
+    assert doctor.venv_python_version(tmp_path / "none") is None
+
+
+def test_doctor_reports_venv_python_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """uv が mise の 3.12.16 でなく、uv が自分で入れた 3.12.7 で .venv を作ったことがあった。"""
+    (tmp_path / ".venv").mkdir()
+    (tmp_path / "node_modules").mkdir()
+    monkeypatch.setattr(doctor, "ROOT", tmp_path)
+    versions = {"venv": "3.12.7", "mise": "3.12.16"}
+
+    def venv_python(_: Path) -> str:
+        return versions["venv"]
+
+    def mise_python() -> str:
+        return versions["mise"]
+
+    monkeypatch.setattr(doctor, "venv_python_version", venv_python)
+    monkeypatch.setattr(doctor, "mise_python_version", mise_python)
+    report = doctor.Report(errors=[], warnings=[])
+    doctor.check_setup(report)
+    assert len(report.errors) == 1
+    assert "3.12.7" in report.errors[0] and "3.12.16" in report.errors[0]
+
+    versions["venv"] = "3.12.16"
+    report = doctor.Report(errors=[], warnings=[])
+    doctor.check_setup(report)
+    assert report.errors == []
