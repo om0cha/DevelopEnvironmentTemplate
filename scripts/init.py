@@ -212,14 +212,19 @@ def rename_text(rel: str, text: str, project: str) -> str:
     if rel.startswith(HISTORY) or rel in GENERATED:
         return text
     check_name(project)
+    # Windows で autocrlf のまま取り出すと CRLF になる。re.M の $ は \r の前では一致しない
     if rel == "pyproject.toml":
         text = re.sub(
-            rf'^name = "{OLD_PYPROJECT_NAME}"$', f'name = "{project}"', text, count=1, flags=re.M
+            rf'^name = "{OLD_PYPROJECT_NAME}"(?=\r?$)',
+            f'name = "{project}"',
+            text,
+            count=1,
+            flags=re.M,
         )
     elif rel == "package.json":
         text = text.replace(f'"name": "{OLD_NPM_NAME}"', f'"name": "{project}"', 1)
     elif rel == "README.md":
-        text = re.sub(rf"^# {OLD_TITLE}$", f"# {project}", text, count=1, flags=re.M)
+        text = re.sub(rf"^# {OLD_TITLE}(?=\r?$)", f"# {project}", text, count=1, flags=re.M)
     return text
 
 

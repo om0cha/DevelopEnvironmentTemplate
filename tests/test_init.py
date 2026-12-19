@@ -497,3 +497,18 @@ def test_template_python_code_is_not_built() -> None:
     assert "build-system" not in pyproject
     assert pyproject["tool"]["uv"]["package"] is False
     assert "src" in pyproject["tool"]["pytest"]["ini_options"]["pythonpath"]
+
+
+def test_rename_handles_crlf() -> None:
+    """Windows で git の autocrlf により CRLF で取り出したファイルでも名前を入れる（CI の init (windows) で落ちた）。"""
+    assert init.rename_text("pyproject.toml", f'[project]\r\nname = "{OLD}"\r\n', "sales-etl") == (
+        '[project]\r\nname = "sales-etl"\r\n'
+    )
+    assert init.rename_text(
+        "README.md", "# DevelopEnvironmentTemplate\r\n\r\nx\r\n", "sales-etl"
+    ) == ("# sales-etl\r\n\r\nx\r\n")
+
+
+def test_strip_stacks_handles_crlf() -> None:
+    text = "\r\n".join(["a", *block("databricks", "x"), "b", ""])
+    assert init.strip_stacks(text, {"databricks"}, "f") == "a\r\nb\r\n"
