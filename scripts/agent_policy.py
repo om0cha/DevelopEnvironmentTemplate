@@ -121,9 +121,9 @@ def render_codex(policy: Policy) -> str:
 
 def write(policy: Policy | None = None) -> None:
     policy = policy or load_policy()
-    CLAUDE_SETTINGS.write_text(render_claude(policy), encoding="utf-8")
+    CLAUDE_SETTINGS.write_text(render_claude(policy), encoding="utf-8", newline="\n")
     CODEX_RULES.parent.mkdir(parents=True, exist_ok=True)
-    CODEX_RULES.write_text(render_codex(policy), encoding="utf-8")
+    CODEX_RULES.write_text(render_codex(policy), encoding="utf-8", newline="\n")
 
 
 def codex_decision(command: list[str]) -> str | None:
