@@ -26,6 +26,7 @@ Issue #22 を参照。
 
 - Private にすること（Free プランではルールセットが効かなくなり、会社のアカウントから Template として使えなくなる）
 - fork を禁止すること（個人の Public リポジトリでは止められない。fork は元のリポジトリを変えない）
+- Codex（`codex-review.yml` と手元の CLI）の変更。`codex-review.yml` は同じリポジトリのブランチからの PR でだけ動き（ブランチを作れるのは書き込める人だけ）、fork の PR に secret を渡さない。CLI は持ち主の認証で動く
 - interaction limits の期限切れを自動でかけ直すこと（持ち主の管理者権限のトークンを CI に置くことになるため）
 
 ## 受け入れ条件
