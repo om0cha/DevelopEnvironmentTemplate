@@ -1,5 +1,7 @@
 """GitHub リポジトリの設定（セキュリティ機能・マージ方法・main のルールセット・ラベル）をそろえる（ADR-0013）。
 
+Public のリポジトリでは、変更できる人を持ち主と collaborator に絞る設定も入れる（ADR-0017）。
+
 `mise run github:settings` は、何を変えるかを表示するだけ。
 `mise run github:settings -- --apply` で、人が自分の gh の認証で適用する（リポジトリの管理者権限が要る）。
 何度実行しても同じ結果になる。エージェントには実行させない（リポジトリ設定は人が変える）。
@@ -77,6 +79,20 @@ ENABLE_ENDPOINTS = {
 }
 
 
+# GITHUB_TOKEN の既定を読み取りにし、Actions に PR を承認させない。必要な権限は workflow ごとに書く
+WORKFLOW_PERMISSIONS: dict[str, Any] = {
+    "default_workflow_permissions": "read",
+    "can_approve_pull_request_reviews": False,
+}
+
+# ---- Public のときだけ（ADR-0017）----
+# collaborator 以外の PR を、持ち主が承認するまでワークフローで動かさない（初めての人だけ、が GitHub の既定）
+FORK_PR_APPROVAL = {"approval_policy": "all_external_contributors"}
+# collaborator 以外は Issue・PR・コメント・リアクションを作れない。最長 6 か月で切れるので、
+# 期限が近づいたら `--apply` をもう一度実行する（期限を延ばす API はなく、かけ直すと 6 か月後になる）
+INTERACTION_LIMIT = {"limit": "collaborators_only", "expiry": "six_months"}
+
+
 def ruleset() -> dict[str, Any]:
     return {
         "name": RULESET_NAME,
@@ -110,7 +126,18 @@ def ruleset() -> dict[str, Any]:
     }
 
 
+class GhError(Exception):
+    pass
+
+
 def gh(*args: str, body: dict[str, Any] | None = None) -> object:
+    try:
+        return gh_raw(*args, body=body)
+    except GhError as e:
+        raise SystemExit(str(e)) from None
+
+
+def gh_raw(*args: str, body: dict[str, Any] | None = None) -> object:
     exe = shutil.which("gh")
     if exe is None:
         raise SystemExit("gh が見つからない（`mise install`）")
@@ -127,7 +154,7 @@ def gh(*args: str, body: dict[str, Any] | None = None) -> object:
         check=False,
     )
     if proc.returncode != 0:
-        raise SystemExit(
+        raise GhError(
             f"gh api {' '.join(args)} が失敗: {proc.stderr.strip() or proc.stdout.strip()}"
         )
     return json.loads(proc.stdout) if proc.stdout.strip() else None
@@ -150,11 +177,22 @@ def current_repo() -> str:
     return out
 
 
-def plan(repo: str) -> list[str]:
+def plan(repo: str, public: bool = True) -> list[str]:
     lines = [f"対象: {repo}", "リポジトリ設定（PATCH）:"]
     lines += [f"  {k} = {json.dumps(v, ensure_ascii=False)}" for k, v in REPO_SETTINGS.items()]
     lines.append("有効にする機能（PUT）:")
     lines += [f"  {name}（{path}）" for path, name in ENABLE_ENDPOINTS.items()]
+    lines.append(
+        "Actions: GITHUB_TOKEN の既定は読み取りだけ、Actions に PR を承認させない（actions/permissions/workflow）"
+    )
+    if public:
+        lines.append(
+            "Public なので（ADR-0017）: collaborator 以外の PR のワークフローは毎回承認が要る"
+            "（actions/permissions/fork-pr-contributor-approval）"
+        )
+        lines.append(
+            "Public なので（ADR-0017）: collaborator 以外は Issue・PR・コメントを作れない（interaction-limits、6 か月で切れる）"
+        )
     lines.append(
         f"ルールセット `{RULESET_NAME}`（既定ブランチ）: 削除と force push を禁止、PR 必須（squash のみ）"
     )
@@ -167,10 +205,59 @@ def plan(repo: str) -> list[str]:
     return lines
 
 
-def apply(repo: str) -> None:
+def is_public(repo: str) -> bool:
+    return not cast("dict[str, Any]", gh(f"repos/{repo}")).get("private", True)
+
+
+def outsiders(repo: str, owner: str) -> list[str]:
+    """持ち主のほかに書き込める人と鍵（collaborator・招待中・deploy key）。消すのは人が画面で行う。"""
+    found: list[str] = []
+    people = cast(
+        "list[dict[str, Any]]",
+        gh(f"repos/{repo}/collaborators?affiliation=direct&per_page=100") or [],
+    )
+    found += [
+        f"collaborator: {p.get('login')}（{p.get('role_name')}）"
+        for p in people
+        if str(p.get("login", "")).lower() != owner.lower()
+    ]
+    invites = cast("list[dict[str, Any]]", gh(f"repos/{repo}/invitations?per_page=100") or [])
+    found += [
+        f"招待中: {cast('dict[str, Any]', i.get('invitee') or {}).get('login')}" for i in invites
+    ]
+    keys = cast("list[dict[str, Any]]", gh(f"repos/{repo}/keys?per_page=100") or [])
+    found += [
+        f"deploy key: {k.get('title')}（{'書き込み可' if not k.get('read_only') else '読み取り'}）"
+        for k in keys
+    ]
+    return found
+
+
+def apply_public_limits(repo: str) -> None:
+    gh(
+        "-X",
+        "PUT",
+        f"repos/{repo}/actions/permissions/fork-pr-contributor-approval",
+        body=FORK_PR_APPROVAL,
+    )
+    try:
+        limit = cast(
+            "dict[str, Any]",
+            gh_raw("-X", "PUT", f"repos/{repo}/interaction-limits", body=INTERACTION_LIMIT) or {},
+        )
+        print(f"interaction limits: {limit.get('limit')}（期限 {limit.get('expires_at')}）")
+    except GhError as e:
+        # 持ち主（ユーザーか組織）の単位で既に制限があると 409 になり、リポジトリでは変えられない
+        print(f"interaction limits を設定できなかった（持ち主の単位の制限があるときは 409）: {e}")
+
+
+def apply(repo: str, public: bool = True) -> None:
     gh("-X", "PATCH", f"repos/{repo}", body=REPO_SETTINGS)
     for path in ENABLE_ENDPOINTS:
         gh("-X", "PUT", f"repos/{repo}/{path}")
+    gh("-X", "PUT", f"repos/{repo}/actions/permissions/workflow", body=WORKFLOW_PERMISSIONS)
+    if public:
+        apply_public_limits(repo)
     existing = cast("list[dict[str, Any]]", gh(f"repos/{repo}/rulesets") or [])
     same = [r for r in existing if r.get("name") == RULESET_NAME]
     if same:
@@ -211,14 +298,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--repo", help="<owner>/<name>（省略時はこのリポジトリ）")
     opts = parser.parse_args(argv)
     repo = opts.repo or current_repo()
-    print("\n".join(plan(repo)))
+    public = is_public(repo)
+    print("\n".join(plan(repo, public)))
+    found = outsiders(repo, repo.split("/", 1)[0])
+    if found:
+        print(
+            "\n持ち主のほかに書き込めるもの（不要なら Settings → Collaborators / Deploy keys で外す）:"
+        )
+        print("\n".join(f"  {f}" for f in found))
+    else:
+        print("\n持ち主のほかに書き込める人・鍵はない")
     print(
         f"\n手作業: https://github.com/{repo}/settings/security_analysis で Dependency graph を有効にする（dependency-review に必要）"
     )
     if not opts.apply:
         print("\n適用するには: mise run github:settings -- --apply")
         return 0
-    apply(repo)
+    apply(repo, public)
     print("\n適用しました")
     return 0
 

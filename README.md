@@ -69,7 +69,7 @@ GitHub の「Use this template」で新しいリポジトリを作ると、ツ�
 | `mise run agents:sync` | `.agents/skills/` を `.claude/skills/` へ複製する |
 | `mise run skills:eval -- <名前>` | スキルを Claude Code / Codex で解かせ、合格率・トークン・時間を測る |
 | `mise run skills:usage` | スキルの利用回数と、使われていないスキル |
-| `mise run github:settings` | リポジトリ設定（セキュリティ機能・main のルールセット）を表示。`-- --apply` で人が適用 |
+| `mise run github:settings` | リポジトリ設定（セキュリティ機能・main のルールセット・変更できる人の制限）を表示。`-- --apply` で人が適用 |
 | `mise run tools:audit` / `tools:outdated` | mise のツールの脆弱性（OSV.dev）/ 新しい版を確かめる |
 | `mise run cdk -- <args>` | CDK CLI（例: `mise run cdk -- diff`） <!-- stack-line:cdk --> |
 | `mise run secrets:scan` | git の履歴に秘密情報がないか検査する |
