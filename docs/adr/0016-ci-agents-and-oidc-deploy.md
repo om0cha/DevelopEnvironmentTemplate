@@ -31,7 +31,7 @@ AWS へのデプロイは「エージェントは実行しない。CI か人が�
 
 | 対象 | 仕組み |
 | --- | --- |
-| Claude | `.github/workflows/claude.yml`（claude-code-action）。`@claude` を含むコメント・レビュー・Issue で動く。OWNER / MEMBER / COLLABORATOR だけ。secret `CLAUDE_CODE_OAUTH_TOKEN` か `ANTHROPIC_API_KEY` |
+| Claude | `.github/workflows/claude.yml`（claude-code-action）。`@claude` を含むコメント・レビュー・Issue で動く。OWNER / MEMBER だけ（ADR-0017 で COLLABORATOR を外した）。secret `CLAUDE_CODE_OAUTH_TOKEN` か `ANTHROPIC_API_KEY` |
 | Codex | `.github/workflows/codex-review.yml`（openai/codex-action）。variable `CODEX_REVIEW=true` のときだけ PR を開いたときにレビューする。Codex は作業ツリーの読み取りだけ、コメントは別のジョブが書く |
 | AWS のロール | `infra/cdk/lib/github-oidc-stack.ts`。GitHub の OIDC プロバイダーと 2 つのロール。deploy は environment `dev` のジョブだけ、diff は PR のジョブだけが使える。どちらも cdk bootstrap のロールを引き受けるだけ（diff は lookup ロールのみ） |
 | デプロイ | `.github/workflows/deploy.yml`。main からの手動実行だけ。environment `dev` で承認者を足せる。`mise run check` を通してから `cdk deploy`。`GitHubOidcStack` は CI からはデプロイしない |

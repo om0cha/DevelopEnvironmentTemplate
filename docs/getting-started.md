@@ -75,6 +75,10 @@ mise run github:settings -- --apply   # 自分の gh の認証で適用する（
 
 表示の最後に出る手作業（Dependency graph を有効にする）も行います。
 
+Public のリポジトリでは、外の人の Issue・PR・コメントを止める設定（interaction limits）も入ります。
+これは最長 6 か月で切れるので、表示された期限が近づいたら `-- --apply` をもう一度実行します。
+持ち主のほかに書き込める人や deploy key が表示されたら、不要なものを Settings で外します（ADR-0017）。
+
 ## 5. 認証を設定する（使うものだけ）
 
 ```sh

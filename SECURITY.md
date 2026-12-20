@@ -17,5 +17,6 @@
 | CI の改ざん | Actions は commit SHA で固定し、workflow の権限は最小（`contents: read`）。zizmor で検査 |
 | AWS の設定 | cdk-nag（AwsSolutions）と cfn-lint。長期のアクセスキーは使わない（ADR-0010） |
 | エージェント | `.env` の読み取りとデプロイ系コマンドを permissions と hook で拒否（ADR-0012） |
+| 変更できる人 | 書き込めるのは持ち主だけ。外の人の PR のワークフローは承認待ち、Issue・コメントは interaction limits で止める（6 か月ごとにかけ直す）。`@claude` は持ち主だけが呼べる（ADR-0017） |
 
 詳細と判断の理由は [ADR-0013](docs/adr/0013-ci-and-supply-chain-security.md) にあります。

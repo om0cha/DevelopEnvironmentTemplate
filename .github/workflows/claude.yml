@@ -1,12 +1,13 @@
 # Issue / PR のコメントで `@claude` と書くと Claude Code が動く（ADR-0016）。
 # 使うには、リポジトリの secret に CLAUDE_CODE_OAUTH_TOKEN（`claude setup-token`）か ANTHROPIC_API_KEY を入れる。
-# 書き込み権限のある人の呼び出しにだけ反応する（claude-code-action が確かめる）。
+# 持ち主（個人のリポジトリ）か組織のメンバーの呼び出しにだけ反応する。collaborator は外す（ADR-0017）。
 # AGENTS.md と .claude/settings.json（permissions と hooks）がそのまま効く。デプロイ系のコマンドは拒否される。
 name: claude
 
 on:
   # issue_comment は既定ブランチのワークフローが secret 付きで動くため、誰でも起動できると危ない。
-  # 下の if で、書き込み権限のある人（OWNER / MEMBER / COLLABORATOR）の呼び出しに限っている
+  # 下の if で、持ち主（OWNER）と組織のメンバー（MEMBER）の呼び出しに限っている。
+  # 個人のリポジトリでは MEMBER は現れないので、持ち主だけが動かせる
   issue_comment: # zizmor: ignore[dangerous-triggers]
     types: [created]
   pull_request_review_comment:
@@ -22,7 +23,7 @@ permissions:
 jobs:
   claude:
     if: |
-      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
+      contains(fromJSON('["OWNER", "MEMBER"]'),
         github.event.comment.author_association || github.event.review.author_association ||
         github.event.issue.author_association) && (
       (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||

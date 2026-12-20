@@ -349,3 +349,26 @@ def test_doctor_reports_venv_python_mismatch(
     report = doctor.Report(errors=[], warnings=[])
     doctor.check_setup(report)
     assert report.errors == []
+
+
+def test_workflow_token_defaults_to_read_and_cannot_approve() -> None:
+    assert gh_settings.WORKFLOW_PERMISSIONS == {
+        "default_workflow_permissions": "read",
+        "can_approve_pull_request_reviews": False,
+    }
+
+
+def test_public_repo_limits_outsiders() -> None:
+    assert gh_settings.FORK_PR_APPROVAL["approval_policy"] == "all_external_contributors"
+    assert gh_settings.INTERACTION_LIMIT == {"limit": "collaborators_only", "expiry": "six_months"}
+    public = "\n".join(gh_settings.plan("o/r", public=True))
+    private = "\n".join(gh_settings.plan("o/r", public=False))
+    assert "interaction-limits" in public and "fork-pr-contributor-approval" in public
+    assert "interaction-limits" not in private and "fork-pr-contributor-approval" not in private
+    assert "actions/permissions/workflow" in private
+
+
+def test_claude_workflow_ignores_collaborators() -> None:
+    text = (SCRIPTS.parent / ".github" / "workflows" / "claude.yml").read_text(encoding="utf-8")
+    assert """fromJSON('["OWNER", "MEMBER"]')""" in text
+    assert '"COLLABORATOR"' not in text
