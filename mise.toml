@@ -13,8 +13,9 @@ python = "3.12"
 # Active LTS
 node = "24"
 uv = "0.13.16"
-# pnpm 12 は npm 配布版を使う（Mac / Windows とも同じ経路で入る）
-"npm:pnpm" = "12.29.0"
+# pnpm は GitHub Release の単体バイナリ（mise の既定 aqua:pnpm/pnpm。署名を検証する）。
+# npm 配布版（npm:pnpm）は Windows で sh を要求し、sh のない PC で動かない（#25）
+pnpm = "12.29.0"
 aws-cli = "2.44.1"
 # >>> stack:databricks
 databricks-cli = "1.31.0"

@@ -69,8 +69,18 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-      - run: mise run init -- --name sample-project --yes
-      - run: mise run setup
+      # 社内 PC のように sh が PATH にない Windows を再現する（#25）。
+      # ランナーには Git for Windows の bin と usr\bin があり、sh に頼る不具合が隠れるため外す
+      - name: init と setup（sh なし）
+        shell: pwsh
+        run: |
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch '\\Git\\(usr\\)?bin\\?$' }) -join ';'
+          if (Get-Command sh -ErrorAction SilentlyContinue) { throw "sh が PATH に残っている: $((Get-Command sh).Source)" }
+          mise run init -- --name sample-project --yes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          mise run setup
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm --version
       - run: mise run doctor
       - run: mise run check
       # <<< stack:template
