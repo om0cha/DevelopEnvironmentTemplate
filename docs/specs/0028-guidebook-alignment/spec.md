@@ -27,9 +27,9 @@ Issue #28 を参照。デジタル庁「AI 駆動開発実践ガイドブック�
 - ruleset に CodeQL の `code_scanning` 規則（security alerts が high 以上、alerts が errors で止める）を足す（2.3.6）
 - PR テンプレートに AI 利用節を足し、pr-check で空でないかを確かめる。AGENTS.md に trailer の約束を 1 行書く（1.4.3）
 - レビュー観点ファイルを作り、reviewer と Codex レビューがそれを読む。観点はシステム開発共通・クラウド・データ管理の普遍的なものに限る（2.3.7）
-- dependency-review の拒否一覧を広げ、PR に要約を出す（1.6.8）
+- dependency-review の拒否一覧を広げ、PR に要約を出す（1.6.8）。拒否一覧は「絶対に使わないライセンスを止める柵」と位置付け、一覧にないものと判定できないものは PR の要約とレビューで拾う
 - vitest で `infra/cdk/lib/` のカバレッジを測り、perFile の閾値を置く（1.6.5）
-- ADR を 1 本: ガイドブックとの対応表と、意図的に違う点（ブランチへの `git push` を許す、`curl` / `wget` を拒否しない、sandbox を入れない、会話記録の保持日数をテンプレートで決めない）
+- ADR を 1 本: ガイドブックとの対応表と、意図的に違う点（ブランチへの `git push` を許す、`curl` / `wget` を拒否しない、sandbox を入れない、会話記録の保持日数をテンプレートで決めない）。ライセンスの拒否一覧と PR での開示の役割分担、`deny-licenses` が非推奨になった理由、削除されたら許可一覧へ移ることも書く
 - `docs/getting-started.md` に、会話記録を長く残したいなら個人設定で `cleanupPeriodDays` を長くする、と書く
 
 ## スコープ外
@@ -57,4 +57,5 @@ Issue #28 を参照。デジタル庁「AI 駆動開発実践ガイドブック�
 | 13 | `infra/cdk/lib/` にテストのないスタックのファイルがある | `mise run check` | vitest のカバレッジ閾値で落ちる | 手で確かめる（一時ファイル） |
 | 14 | 今のテンプレート | `mise run check` | 通る | CI |
 | 15 | ADR | 読む | ガイドブックとの対応表と、意図的に違う 4 点が理由付きで書いてあり、状態が accepted | 目視 |
+| 17 | ADR | 読む | ライセンスの拒否一覧と PR での開示の役割分担、`deny-licenses` が非推奨になった理由（出典付き）、削除されたときの移行先（許可一覧）が書いてある | 目視 |
 | 16 | Windows の Claude Code | `~/.aws/config` を Read させる | 拒否される | 手で確かめる（Windows 実機） |
