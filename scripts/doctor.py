@@ -40,7 +40,7 @@ TOOLS = (
     Tool("python", "python", ("--version",)),
     Tool("node", "node", ("--version",)),
     Tool("uv", "uv", ("--version",)),
-    Tool("npm:pnpm", "pnpm", ("--version",)),
+    Tool("pnpm", "pnpm", ("--version",)),
     Tool("aws-cli", "aws", ("--version",)),
     # >>> stack:databricks
     Tool("databricks-cli", "databricks", ("--version",)),
