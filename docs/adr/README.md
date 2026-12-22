@@ -40,3 +40,4 @@
 | [0015](0015-dev-flow-templates-and-loops.md) | 作業の流れはテンプレートで形を決め、pr-check と Stop フックで守らせる | accepted |
 | [0016](0016-ci-agents-and-oidc-deploy.md) | CI のエージェントは呼ばれたときだけ動き、AWS へは OIDC のロールでだけ入る | accepted |
 | [0017](0017-public-repo-owner-only-changes.md) | Public のまま、書き込める人を持ち主だけにし、外の人の入力を secret に届かせない | accepted |
+| [0018](0018-ai-driven-development-guidebook.md) | デジタル庁の AI 駆動開発実践ガイドブックに合わせ、合わない点は理由を残す | accepted |

@@ -93,36 +93,54 @@ FORK_PR_APPROVAL = {"approval_policy": "all_external_contributors"}
 INTERACTION_LIMIT = {"limit": "collaborators_only", "expiry": "six_months"}
 
 
-def ruleset() -> dict[str, Any]:
+# CodeQL の指摘でマージを止める（ガイドブック 2.3.6、ADR-0018）。Free プランの private では使えないので public だけ
+CODE_SCANNING = {
+    "type": "code_scanning",
+    "parameters": {
+        "code_scanning_tools": [
+            {
+                "tool": "CodeQL",
+                "security_alerts_threshold": "high_or_higher",
+                "alerts_threshold": "errors",
+            }
+        ]
+    },
+}
+
+
+def ruleset(public: bool = True) -> dict[str, Any]:
+    rules: list[dict[str, Any]] = [
+        {"type": "deletion"},
+        {"type": "non_fast_forward"},
+        {
+            "type": "pull_request",
+            "parameters": {
+                # 1 人で運用しても詰まらないよう承認数は 0。人の判断はマージの操作そのもので行う
+                "required_approving_review_count": 0,
+                "dismiss_stale_reviews_on_push": True,
+                "require_code_owner_review": False,
+                "require_last_push_approval": False,
+                "required_review_thread_resolution": True,
+                "allowed_merge_methods": ["squash"],
+            },
+        },
+        {
+            "type": "required_status_checks",
+            "parameters": {
+                "strict_required_status_checks_policy": False,
+                "required_status_checks": [{"context": c} for c in REQUIRED_CHECKS],
+            },
+        },
+    ]
+    if public:
+        rules.append(CODE_SCANNING)
     return {
         "name": RULESET_NAME,
         "target": "branch",
         "enforcement": "active",
         "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
         "bypass_actors": [],
-        "rules": [
-            {"type": "deletion"},
-            {"type": "non_fast_forward"},
-            {
-                "type": "pull_request",
-                "parameters": {
-                    # 1 人で運用しても詰まらないよう承認数は 0。人の判断はマージの操作そのもので行う
-                    "required_approving_review_count": 0,
-                    "dismiss_stale_reviews_on_push": True,
-                    "require_code_owner_review": False,
-                    "require_last_push_approval": False,
-                    "required_review_thread_resolution": True,
-                    "allowed_merge_methods": ["squash"],
-                },
-            },
-            {
-                "type": "required_status_checks",
-                "parameters": {
-                    "strict_required_status_checks_policy": False,
-                    "required_status_checks": [{"context": c} for c in REQUIRED_CHECKS],
-                },
-            },
-        ],
+        "rules": rules,
     }
 
 
@@ -197,6 +215,8 @@ def plan(repo: str, public: bool = True) -> list[str]:
         f"ルールセット `{RULESET_NAME}`（既定ブランチ）: 削除と force push を禁止、PR 必須（squash のみ）"
     )
     lines += [f"  必須チェック: {c}" for c in REQUIRED_CHECKS]
+    if public:
+        lines.append("  CodeQL の high 以上の指摘でマージを止める（code_scanning、ADR-0018）")
     # >>> stack:cdk
     lines.append(f"environment `{DEPLOY_ENVIRONMENT}`: main ブランチからのデプロイだけを許す")
     # <<< stack:cdk
@@ -261,9 +281,9 @@ def apply(repo: str, public: bool = True) -> None:
     existing = cast("list[dict[str, Any]]", gh(f"repos/{repo}/rulesets") or [])
     same = [r for r in existing if r.get("name") == RULESET_NAME]
     if same:
-        gh("-X", "PUT", f"repos/{repo}/rulesets/{same[0]['id']}", body=ruleset())
+        gh("-X", "PUT", f"repos/{repo}/rulesets/{same[0]['id']}", body=ruleset(public))
     else:
-        gh("-X", "POST", f"repos/{repo}/rulesets", body=ruleset())
+        gh("-X", "POST", f"repos/{repo}/rulesets", body=ruleset(public))
     # >>> stack:cdk
     env_path = f"repos/{repo}/environments/{DEPLOY_ENVIRONMENT}"
     policy = {"protected_branches": False, "custom_branch_policies": True}

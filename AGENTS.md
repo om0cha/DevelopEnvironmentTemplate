@@ -27,7 +27,7 @@
 3. **仕様**: 同じ場所の `spec.md` に受け入れ条件（Given / When / Then）。**人の承認を待つ**
 4. **計画**: `plan.md` と `tasks.md`（テストリスト）
 5. **テスト駆動**: `tasks.md` のテストを 1 つ選び、失敗するテストを書いてから実装する
-6. **PR**: タイトルは Conventional Commits。本文はテンプレートの節（意図・変更・テスト・振り返り）と `Closes #<番号>`。`pr-check` が確かめる
+6. **PR**: タイトルは Conventional Commits。本文はテンプレートの節（意図・変更・テスト・振り返り・AI 利用）と `Closes #<番号>`。`pr-check` が確かめる
 7. **振り返り**: 手戻りや誤りがあれば `retro` スキルで仕組みに落とす（下の「学習ループ」）
 
 小さな変更（誤字・依存更新）は Issue に `no-spec` ラベルを付け、2〜4 を省けます。
@@ -53,12 +53,22 @@
 - **本番に触れない**: `cdk deploy` / `cdk destroy`、AWS や Databricks のリソースを変更・削除するコマンドは実行しない。
   デプロイは CI か人が行う。読み取り（`describe` / `list` / `cdk synth` / `cdk diff`）は可
 - **git**: main に直接 push しない。force push しない。コミットは Conventional Commits
+  エージェントのコミットは末尾に `Co-authored-by: <ツールとモデル> <メール>` を付け、PR の「AI 利用」節を埋める
 - **検査を弱めない**: テストの skip、lint 規則の無効化、cdk-nag の acknowledge は、理由をコードと PR に書いたときだけ
 - **生成物を直接編集しない**: `.claude/skills/`, `.codex/rules/`, `cdk.out/`, lockfile。止めるコマンドの正本は `.agents/policy.toml`
 - **Mac と Windows の両方で動かす**: パスは `pathlib` / `path`、改行は LF、シェル固有の構文に頼らない
   外部コマンドは `shutil.which` で場所を決めてから `subprocess` に渡す（Windows の pnpm などは `.cmd`）。
   対話するタスクは mise.toml で `interactive = true`。git 管理下のファイルは `newline="\n"` で書く（Windows の既定は CRLF）。
   子プロセスの出力は `errors="replace"` で読む（日本語版 Windows は cp932 で出すことがある）
+
+## 作業を止める条件
+
+次のどれかに当たったら、それ以上進めずに状況と選択肢を書いて人に判断を仰ぐ（ガイドブック 1.7.6。ADR-0018）。
+
+- 同じ方針で 2 回直して通らない（3 回目は同じ方針で試さない。前提を疑う）
+- 仕様（`spec.md`）や Issue にない判断が要る
+- 本番・秘密情報・権限設定に触れそうになる
+- テストの期待値や検査の規則を変えたくなる
 
 ## スタックの前提
 

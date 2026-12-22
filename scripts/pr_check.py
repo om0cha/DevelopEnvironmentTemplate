@@ -1,7 +1,8 @@
 """PR のタイトルと本文が約束の形になっているかを確かめる（.github/workflows/pr-check.yml から呼ぶ）。
 
 - タイトル: Conventional Commits（squash したときのコミットメッセージになる）
-- 本文: PR テンプレートの節（意図・変更・テスト・振り返り）が埋まっている
+- 本文: PR テンプレートの節（意図・変更・テスト・振り返り・AI 利用）が埋まっている。
+  AI 利用はガイドブック 1.4.3 の記録（ツールとモデル、渡した情報の区分、人が確かめたこと。ADR-0018）
 - Issue: `Closes #<番号>` などで Issue につながっている（AGENTS.md「Issue 番号のない作業は始めない」）
 
 Dependabot の PR は本文の形が決まっているので、タイトルだけを見る。
@@ -33,7 +34,7 @@ TYPES = (
     "revert",
 )
 TITLE = re.compile(rf"^(?:{'|'.join(TYPES)})(?:\([\w./-]+\))?!?: \S.*$")
-SECTIONS = ("意図", "変更", "テスト", "振り返り")
+SECTIONS = ("意図", "変更", "テスト", "振り返り", "AI 利用")
 ISSUE_LINK = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s+#\d+", re.IGNORECASE)
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 BOTS = ("dependabot[bot]",)

@@ -90,6 +90,13 @@ databricks auth login --host <ワークスペースURL> --profile devenv-dev   #
 プロファイル名を変えたときは、`mise.local.toml` の `AWS_PROFILE` などを合わせます。
 CDK でデプロイする場合の準備（bootstrap と OIDC のロール）は、README の「PR から呼ぶエージェントとデプロイ」にあります。
 
+## 6. 会話の記録を残す（任意）
+
+Claude Code は会話の記録（指示、読んだファイル、実行したコマンドと出力）を手元の `~/.claude/projects/` に保存し、
+既定では古いものを消します。後から調べたり、知識として振り返ったりしたいなら、**個人の** `~/.claude/settings.json` で
+`cleanupPeriodDays`（残す日数）を長くします。この設定は PC 上のすべてのプロジェクトに効くので、テンプレートには入れていません（ADR-0018）。
+記録には読んだ社内データも平文で残るので、会社の規程にある保存期間に合わせてください。
+
 ## うまくいかないとき
 
 - まず `mise run doctor` を実行します。問題の箇所と直し方が表示されます
