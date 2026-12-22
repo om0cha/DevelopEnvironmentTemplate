@@ -40,7 +40,8 @@ jobs:
             対象は次の差分だけです。
             `git diff ${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}`
             AGENTS.md の「必ず守ること」に反する点、テストの不足、Mac / Windows の差、
-            ADR に残すべき判断の漏れを、ファイルと行を挙げて日本語で簡潔に指摘してください。問題がなければそう書いてください。
+            ADR に残すべき判断の漏れ、docs/review/viewpoints.md の観点のうち差分に関係するものを、
+            ファイルと行を挙げて日本語で簡潔に指摘してください。該当しない観点は書かないでください。問題がなければそう書いてください。
 
   comment:
     needs: review

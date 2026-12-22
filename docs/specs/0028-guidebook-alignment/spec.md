@@ -1,6 +1,6 @@
 # 仕様: ガイドブック準拠（#28）
 
-状態: 承認待ち <!-- 人が承認したら「承認済み（YYYY-MM-DD, @名前）」に書き換える。承認前に plan と実装へ進まない -->
+状態: 承認済み（2026-12-22, @om0cha）
 
 ## 背景
 
@@ -22,13 +22,13 @@ Issue #28 を参照。デジタル庁「AI 駆動開発実践ガイドブック�
 ## スコープ
 
 - AGENTS.md に「作業を止める条件」節を足す（1.7.6, 2.1.3）。ADR-0015 に Stop フックの 3 回との違いを書く
-- Claude Code: `disableBypassPermissionsMode: "disable"` と、Read の deny に `.env.*`（`.env.example` は除く）・`secrets/**`・`~/.aws/**`・`~/.ssh/**` を足す（2.3.2）
+- Claude Code: `disableBypassPermissionsMode: "disable"` と、Read の deny に `.env.development`・`.env.staging`・`.env.production`・`.env.test`・`secrets/**`・`~/.aws/**`・`~/.ssh/**` を足す（2.3.2）。deny は allow で穴を開けられないため `.env.*` とは書かず、代表的な名前を並べる（`.env.example` を読めるようにするため。残りは guard-secrets フックが拾う）
 - Codex: 権限プロファイルで `~/.aws` と `~/.ssh` を deny（2.3.2）
 - ruleset に CodeQL の `code_scanning` 規則（security alerts が high 以上、alerts が errors で止める）を足す（2.3.6）
 - PR テンプレートに AI 利用節を足し、pr-check で空でないかを確かめる。AGENTS.md に trailer の約束を 1 行書く（1.4.3）
 - レビュー観点ファイルを作り、reviewer と Codex レビューがそれを読む。観点はシステム開発共通・クラウド・データ管理の普遍的なものに限る（2.3.7）
 - dependency-review の拒否一覧を広げ、PR に要約を出す（1.6.8）。拒否一覧は「絶対に使わないライセンスを止める柵」と位置付け、一覧にないものと判定できないものは PR の要約とレビューで拾う
-- vitest で `infra/cdk/lib/` のカバレッジを測り、perFile の閾値を置く（1.6.5）
+- vitest で `infra/cdk/lib/` のカバレッジを測り、perFile の閾値（行 80%）を置く（1.6.5）
 - ADR を 1 本: ガイドブックとの対応表と、意図的に違う点（ブランチへの `git push` を許す、`curl` / `wget` を拒否しない、sandbox を入れない、会話記録の保持日数をテンプレートで決めない）。ライセンスの拒否一覧と PR での開示の役割分担、`deny-licenses` が非推奨になった理由、削除されたら許可一覧へ移ることも書く
 - `docs/getting-started.md` に、会話記録を長く残したいなら個人設定で `cleanupPeriodDays` を長くする、と書く
 
@@ -44,8 +44,8 @@ Issue #28 を参照。デジタル庁「AI 駆動開発実践ガイドブック�
 | --- | --- | --- | --- | --- |
 | 1 | AGENTS.md | 読む | 「作業を止める条件」節があり、同じ方針で 2 回失敗・仕様にない判断・本番や秘密情報・テストの期待値の変更、の 4 条件がある。全体が 100 行前後（110 行以下） | pytest（見出しと行数） |
 | 2 | `.claude/settings.json` | 読む | `permissions.disableBypassPermissionsMode` が `"disable"` | pytest |
-| 3 | `.claude/settings.json` | 読む | deny に `Read(./.env.*)`、`Read(./secrets/**)`、`Read(~/.aws/**)`、`Read(~/.ssh/**)` がある | pytest |
-| 4 | `.claude/settings.json` の deny に `Read(./.env.*)` がある | `.env.example` を Read する | 読める（allow に `Read(./.env.example)` がある） | pytest（設定）+ 手で確かめる |
+| 3 | `.claude/settings.json` | 読む | deny に `Read(./.env.development)`・`.env.staging`・`.env.production`・`.env.test`、`Read(./secrets/**)`、`Read(~/.aws/**)`、`Read(~/.ssh/**)` がある | pytest |
+| 4 | `.claude/settings.json` | `.env.example` を Read する | 読める（`.env.example` に当たる Read の deny がない） | pytest |
 | 5 | `.codex/config.toml` | 読む | `template-dev` の filesystem で `~/.aws` と `~/.ssh` が `deny` | pytest |
 | 6 | `github_settings.py` | ruleset の本文を作る | `code_scanning` 規則があり、ツール CodeQL、`security_alerts_threshold` が `high_or_higher`、`alerts_threshold` が `errors` | pytest |
 | 7 | PR 本文に AI 利用節がない、または中身が空 | pr-check を走らせる | 失敗し、AI 利用節を埋めるよう表示する | pytest |

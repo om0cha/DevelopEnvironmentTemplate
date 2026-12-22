@@ -35,6 +35,6 @@
 ## 未解決の疑問
 
 - [x] `deny-licenses` の非推奨をどう扱うか → 拒否一覧のまま入れる（2026-12-21, @om0cha）。非推奨は v4.7.2 の #958。理由は [Issue 938](https://github.com/actions/dependency-review-action/issues/938) の提案で「拒否一覧は copyleft の変種や商用系を書き漏らしやすく、リスクを少ししか減らさない」。コメントの多くは削除に反対。v5.0.0 / v5.0.1 では削除されていない
-- [ ] CDK のファイルごとの最低ラインの値（spec の承認と一緒に聞く）
+- [x] CDK のファイルごとの最低ラインの値 → 行 80%（2026-12-22, @om0cha）
 - [ ] Claude Code の既定の commit trailer にモデル名が入るか（推測では入る。入らなければ `attribution.commit` は固定文字列なので、モデル名は PR の「AI 利用」節を正とする）
 - [ ] `Read(~/.aws/**)` が Windows のホーム（`%USERPROFILE%`）で効くか（Windows の実機で確かめる）

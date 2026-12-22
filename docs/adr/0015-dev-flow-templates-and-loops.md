@@ -37,6 +37,8 @@ AGENTS.md の「作業の流れ」（Issue → research → spec の承認 → p
 | ラベル | `mise run github:settings -- --apply` が作る（feature / bug / chore / no-spec / no-issue） |
 | エージェントの終わり方 | Claude Code の Stop フック `stop-check`。変更があるときだけ `check:fast` を回し、落ちていたら失敗と直し方を渡して続けさせる。3 回で通らなければ止めて人に渡す |
 
+Stop フックの「3 回」は `check:fast` が落ちたまま止まろうとした回数で、AGENTS.md の「作業を止める条件」（同じ方針で 2 回失敗したら止まる。ガイドブック 1.7.6、ADR-0018）とは数えるものが違う。前者は検査を通すための機械の上限、後者は方針を見直すためのエージェントの判断で、両方を置く。
+
 Stop フックで回すのは `check:fast` だけにする。`check`（CDK の synth を含む）は数十秒かかり、止まるたびに待たせるには重い。PR の前の `check` は AGENTS.md の約束と CI で守る。
 
 ### 結果

@@ -22,6 +22,12 @@ Closes #42
 ## 振り返り
 
 - なし
+
+## AI 利用
+
+- ツールとモデル: Claude Code / claude-opus-5-5
+- 渡した情報の区分: 公開情報のみ
+- 人が確かめたこと: 差分を読んだ
 """
 
 
@@ -60,3 +66,16 @@ def test_main_reads_env() -> None:
     env = {"PR_TITLE": "feat: x", "PR_BODY": GOOD, "PR_AUTHOR": "om0cha", "PR_LABELS": ""}
     assert t.main(env) == 0
     assert t.main({**env, "PR_TITLE": "x"}) == 1
+
+
+def test_ai_usage_section_is_required() -> None:
+    missing = GOOD.split("## AI 利用", 1)[0]
+    found = t.problems("feat: x", missing, "om0cha", [])
+    assert any("`## AI 利用` の節がない" in p for p in found)
+    empty = missing + "## AI 利用\n\n<!-- 書く -->\n\n-\n"
+    found = t.problems("feat: x", empty, "om0cha", [])
+    assert any("`## AI 利用` が空" in p for p in found)
+
+
+def test_dependabot_needs_no_ai_usage_section() -> None:
+    assert t.problems("build(deps): bump x", "Bumps x.", "dependabot[bot]", []) == []
