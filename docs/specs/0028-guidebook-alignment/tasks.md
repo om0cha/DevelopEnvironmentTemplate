@@ -15,4 +15,4 @@
 - [x] 受け入れ条件 13: テストのない lib のファイルで vitest が落ちる（手で: 一時ファイルで `Coverage for lines (0%) does not meet ... threshold (80%)` を確認、2026-12-22）
 - [x] 受け入れ条件 14: mise run check が通る（CI。手元では gitleaks 以外の 14 件が通過）
 - [x] 受け入れ条件 15・17: ADR-0018（目視）
-- [ ] 受け入れ条件 16: Windows で ~/.aws の Read が拒否される（人が実機で）
+- [x] 受け入れ条件 16: Windows で ~/.aws の Read が拒否される（人が実機で確認、2026-12-26, @om0cha）
