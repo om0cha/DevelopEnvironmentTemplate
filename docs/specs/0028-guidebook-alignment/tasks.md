@@ -16,3 +16,4 @@
 - [x] 受け入れ条件 14: mise run check が通る（CI。手元では gitleaks 以外の 14 件が通過）
 - [x] 受け入れ条件 15・17: ADR-0018（目視）
 - [x] 受け入れ条件 16: Windows で ~/.aws の Read が拒否される（人が実機で確認、2026-12-26, @om0cha）
+- [x] 受け入れ条件 18: guard-secrets が Bash の ~/.aws・~/.ssh を止め、aws コマンドは止めない（`tests/test_agent_layer.py`）

@@ -24,6 +24,7 @@ Issue #28 を参照。デジタル庁「AI 駆動開発実践ガイドブック�
 - AGENTS.md に「作業を止める条件」節を足す（1.7.6, 2.1.3）。ADR-0015 に Stop フックの 3 回との違いを書く
 - Claude Code: `disableBypassPermissionsMode: "disable"` と、Read の deny に `.env.development`・`.env.staging`・`.env.production`・`.env.test`・`secrets/**`・`~/.aws/**`・`~/.ssh/**` を足す（2.3.2）。deny は allow で穴を開けられないため `.env.*` とは書かず、代表的な名前を並べる（`.env.example` を読めるようにするため。残りは guard-secrets フックが拾う）
 - Codex: 権限プロファイルで `~/.aws` と `~/.ssh` を deny（2.3.2）
+- guard-secrets フック: Bash などのコマンドに `~/.aws`・`~/.ssh` のパスが現れたら止める（`aws` コマンドや `.aws-sam` は止めない）。2026-12-28 に追加（@om0cha）
 - ruleset に CodeQL の `code_scanning` 規則（security alerts が high 以上、alerts が errors で止める）を足す（2.3.6）
 - PR テンプレートに AI 利用節を足し、pr-check で空でないかを確かめる。AGENTS.md に trailer の約束を 1 行書く（1.4.3）
 - レビュー観点ファイルを作り、reviewer と Codex レビューがそれを読む。観点はシステム開発共通・クラウド・データ管理の普遍的なものに限る（2.3.7）
@@ -59,3 +60,4 @@ Issue #28 を参照。デジタル庁「AI 駆動開発実践ガイドブック�
 | 15 | ADR | 読む | ガイドブックとの対応表と、意図的に違う 4 点が理由付きで書いてあり、状態が accepted | 目視 |
 | 16 | Windows の Claude Code | `~/.aws/config` を Read させる | 拒否される | 手で確かめる（Windows 実機） |
 | 17 | ADR | 読む | ライセンスの拒否一覧と PR での開示の役割分担、`deny-licenses` が非推奨になった理由（出典付き）、削除されたときの移行先（許可一覧）が書いてある | 目視 |
+| 18 | guard-secrets フック | Bash で `cat ~/.aws/config` や `Get-Content C:\Users\me\.ssh\id_ed25519` を実行しようとする | 拒否される。`aws s3 ls --profile ...` と `sam build --build-dir .aws-sam/build` は拒否されない | pytest |

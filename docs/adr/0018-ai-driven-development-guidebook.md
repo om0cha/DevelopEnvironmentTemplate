@@ -34,7 +34,7 @@ AI エージェントの設定・権限・品質ゲート・記録について�
 | --- | --- |
 | 1.7.6, 2.1.3 停止ルール（同じ方針で 2 回失敗したら止まる） | AGENTS.md「作業を止める条件」。Stop フックの 3 回は数えるものが違う（ADR-0015） |
 | 2.3.2 `disableBypassPermissionsMode` | `.claude/settings.json` |
-| 2.3.2 `.env`・`secrets/`・認証情報ディレクトリの読み取り拒否 | Claude の deny、Codex の filesystem deny、guard-secrets フック |
+| 2.3.2 `.env`・`secrets/`・認証情報ディレクトリの読み取り拒否 | Claude の deny（Read ツール）、Codex の filesystem deny、guard-secrets フック（Bash の `cat ~/.aws/...` なども止める。`aws` コマンドがプロファイルを使うのは止めない） |
 | 2.3.6 マージ前の SAST で指摘を止める | ruleset の `code_scanning`（CodeQL、high 以上）。public のときだけ |
 | 1.4.3 AI 利用ログ（ツール・モデル・区分・採否・PR） | PR の「AI 利用」節（pr-check が確かめる）と commit の trailer |
 | 2.3.7 AI 生成コードのレビュー項目 | `docs/review/viewpoints.md`（普遍的な観点だけ。プロジェクト固有は追記） |
