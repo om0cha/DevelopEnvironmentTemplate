@@ -42,6 +42,14 @@ evals = load("skills_eval")
         "grep KEY ./.env.local",
         "vim mise.local.toml",
         'sh -c "cat .env"',
+        # ホームの認証情報（ガイドブック 2.3.2、ADR-0018）
+        "cat ~/.aws/config",
+        "ls -la ~/.aws",
+        "cat $HOME/.aws/sso/cache/abc.json",
+        "type %USERPROFILE%\\.aws\\credentials",
+        r"Get-Content C:\Users\me\.ssh\id_ed25519",
+        "/Users/me/.ssh/id_rsa",
+        "cp ~/.ssh/config /tmp/x",
     ],
 )
 def test_secret_files_are_detected(text: str) -> None:
@@ -56,6 +64,11 @@ def test_secret_files_are_detected(text: str) -> None:
         "ls",
         "src/app/envelope.py",
         "docs/.environment.md",
+        # AWS CLI や SAM の通常の使い方は止めない
+        "aws s3 ls --profile devenv-dev",
+        "mise run cdk -- diff",
+        "sam build --build-dir .aws-sam/build",
+        "ssh-keygen -l -f key.pub",
     ],
 )
 def test_examples_and_lookalikes_are_allowed(text: str) -> None:
@@ -70,6 +83,13 @@ def test_guard_denies_read_of_env() -> None:
         hooks.guard_decision({"tool_name": "Read", "tool_input": {"file_path": "/r/README.md"}})
         is None
     )
+
+
+def test_guard_denies_bash_read_of_home_credentials() -> None:
+    event = {"tool_name": "Bash", "tool_input": {"command": "cat ~/.aws/sso/cache/x.json"}}
+    decision = hooks.guard_decision(event)
+    assert decision is not None
+    assert ".aws" in decision["hookSpecificOutput"]["permissionDecisionReason"]
 
 
 # ---- log-skill / usage-report ----

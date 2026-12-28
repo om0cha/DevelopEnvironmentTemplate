@@ -38,6 +38,9 @@ MAX_STATUS_LINES = 15
 SECRET_FILE = re.compile(
     r"""(?:^|[\s/\\'"=:<>|;&(])(?:\.env(?:\.(?!example\b)[\w.-]+)?|mise(?:\.[\w-]+)?\.local\.toml)(?=$|[\s'")|;&>])"""
 )
+# ホームの認証情報ディレクトリ（ガイドブック 2.3.2、ADR-0018）。`~/.aws`、`$HOME\.ssh` などのパスの一部として現れたら止める。
+# `aws` コマンドや `.aws-sam` は止めない（CLI がプロファイルを読むのは CLI のプロセスで、エージェントの読み取りではない）
+CREDENTIAL_DIR = re.compile(r"""(?:^|[\s/\\'"=:<>|;&(~%])\.(?:aws|ssh)(?=$|[/\\\s'")|;&>])""")
 
 
 def read_input() -> dict[str, Any]:
@@ -95,7 +98,7 @@ def session_context() -> str:
 
 
 def mentions_secret_file(text: str) -> bool:
-    return SECRET_FILE.search(text) is not None
+    return SECRET_FILE.search(text) is not None or CREDENTIAL_DIR.search(text) is not None
 
 
 def tool_texts(tool_input: object) -> list[str]:
@@ -119,8 +122,10 @@ def guard_decision(event: dict[str, Any]) -> dict[str, Any] | None:
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
             "permissionDecisionReason": (
-                "秘密の値を置くファイル（.env / mise.local.toml）は読み書きしない規約です（AGENTS.md, ADR-0010）。"
-                "必要なキーの名前は .env.example を見てください。値が必要なら人に依頼してください。"
+                "秘密の値を置くファイル（.env / mise.local.toml）と、ホームの認証情報（~/.aws / ~/.ssh）は"
+                "読み書きしない規約です（AGENTS.md, ADR-0010, ADR-0018）。"
+                "必要なキーの名前は .env.example を見てください。AWS はプロファイル名（AWS_PROFILE）で CLI に任せ、"
+                "値が必要なら人に依頼してください。"
             ),
         }
     }

@@ -12,6 +12,11 @@ default_permissions = "template-dev"
 description = "作業ツリーに書き込めるが、秘密ファイルは読めず、通信もしない"
 extends = ":workspace"
 
+[permissions.template-dev.filesystem]
+# ホームの認証情報（ガイドブック 2.3.2、ADR-0018）。deny は read / write より優先される
+"~/.aws" = "deny"
+"~/.ssh" = "deny"
+
 [permissions.template-dev.filesystem.":workspace_roots"]
 "." = "write"
 # 秘密の値を置くファイル（ADR-0010）。雛形の *.example は読める
